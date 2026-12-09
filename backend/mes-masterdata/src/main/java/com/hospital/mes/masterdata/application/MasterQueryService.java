@@ -9,6 +9,7 @@ import java.time.Instant;
 @Service @ConditionalOnProperty(prefix="spring.datasource",name="url")
 public class MasterQueryService {
  private final UnitStore units;private final UnitConversionMapper conversions;private final QualificationMapper qualifications;
+ @org.springframework.beans.factory.annotation.Autowired(required=false) private OrganizationMapper organizations;
  public MasterQueryService(UnitStore units,UnitConversionMapper conversions,QualificationMapper qualifications){this.units=units;this.conversions=conversions;this.qualifications=qualifications;}
  public record UnitReference(String id,String unitCode,String dimension,int scale,long versionNo){}
  public record ConversionEvidence(Long conversionId,MasterRules.Conversion conversion){}
@@ -21,6 +22,7 @@ public class MasterQueryService {
  }
  public UnitReference unit(long org,long id){var e=units.get(org,id);return new UnitReference(e.getId().toString(),e.getUnitCode(),e.getDimension(),e.getScale(),e.getVersionNo());}
  public String unitName(long org,long id){return units.get(org,id).getUnitName();}
+ public String organizationName(long orgId){if(organizations==null)return null;var row=organizations.selectById(orgId);if(row!=null&&row.getOrgName()!=null&&!row.getOrgName().isBlank())return row.getOrgName();var roots=organizations.selectList(new QueryWrapper<OrganizationEntity>().eq("org_id",orgId).isNull("parent_id").orderByAsc("id").last("LIMIT 1"));if(!roots.isEmpty()&&roots.getFirst().getOrgName()!=null&&!roots.getFirst().getOrgName().isBlank())return roots.getFirst().getOrgName();var any=organizations.selectList(new QueryWrapper<OrganizationEntity>().eq("org_id",orgId).orderByAsc("id").last("LIMIT 1"));return any.isEmpty()?null:any.getFirst().getOrgName();}
  public MasterRules.Conversion convert(long org,long from,long to,Long material,BigDecimal amount){
   var a=units.get(org,from);var b=units.get(org,to);if(from==to)return MasterRules.convert(amount,a.getDimension(),b.getDimension(),BigDecimal.ONE,null,b.getScale());
   UnitConversionEntity row=null;

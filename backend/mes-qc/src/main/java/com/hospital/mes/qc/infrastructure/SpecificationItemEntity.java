@@ -10,6 +10,8 @@ public class SpecificationItemEntity extends ScopedEntity {
  public String getItemCode(){return itemCode;} public void setItemCode(String value){itemCode=value;}
  private String itemName;
  public String getItemName(){return itemName;} public void setItemName(String value){itemName=value;}
+ private String itemGroup;
+ public String getItemGroup(){return itemGroup;} public void setItemGroup(String value){itemGroup=value;}
  private Boolean required;
  public Boolean getRequired(){return required;} public void setRequired(Boolean value){required=value;}
  private String resultType;

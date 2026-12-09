@@ -12,6 +12,8 @@ public class InspectionRequestRow extends MutableIncomingRow {
  public Long getApprovedInvestigationId(){return approvedInvestigationId;} public void setApprovedInvestigationId(Long value){approvedInvestigationId=value;}
  private String specificationContentHash;
  public String getSpecificationContentHash(){return specificationContentHash;} public void setSpecificationContentHash(String value){specificationContentHash=value;}
+ private String specificationSnapshotJson;
+ public String getSpecificationSnapshotJson(){return specificationSnapshotJson;} public void setSpecificationSnapshotJson(String value){specificationSnapshotJson=value;}
  private java.math.BigDecimal requestedQuantity;
  public java.math.BigDecimal getRequestedQuantity(){return requestedQuantity;} public void setRequestedQuantity(java.math.BigDecimal value){requestedQuantity=value;}
  private Long requestedUnitId;

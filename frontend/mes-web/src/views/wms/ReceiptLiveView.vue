@@ -149,10 +149,11 @@ const generatingInspectionItem=ref('')
 async function loadReceiptInspectionLinks(receipt:Receipt){
   inspectionByItem.value={}
   if(receipt.recordStatus!=='APPROVED'||!receipt.id)return
-  const linked=await Promise.all(receipt.items.filter(item=>item.id&&item.lotId).map(async item=>{
+  const settled=await Promise.allSettled(receipt.items.filter(item=>item.id&&item.lotId).map(async item=>{
     const detail=await api<ReceiptInspectionLink>({url:`/wms/receipts/${receipt.id}/items/${item.id}/inspection-request`})
     return [item.id,detail] as const
   }))
+  const linked=settled.filter((r):r is PromiseFulfilledResult<readonly [string,ReceiptInspectionLink]>=>r.status==='fulfilled').map(r=>r.value)
   if(current.value?.id===receipt.id)inspectionByItem.value=Object.fromEntries(linked)
 }
 async function generateInspectionRequest(item:Item){
@@ -193,7 +194,8 @@ async function loadScreen(){
  }catch(e){if(epoch===loadEpoch){storageError.value=e instanceof Error?e.message:errorMessage(e)}}finally{if(epoch===loadEpoch)loading.value=false}
 }
 let loadEpoch=0
-async function runQuery(){page.value=1;await router.replace({query:{keyword:query.keyword||undefined,recordStatus:query.status||undefined,supplierId:query.supplier||undefined,warehouseId:query.warehouse||undefined,page:'1'}});await loadScreen()}
+function syncQueryFromRoute(){query.keyword=String(vueRoute.query.keyword||'');query.status=String(vueRoute.query.recordStatus||'');query.supplier=String(vueRoute.query.supplierId||'');query.warehouse=String(vueRoute.query.warehouseId||'');page.value=Math.max(1,Number(vueRoute.query.page||1))}
+async function runQuery(){page.value=1;const before=vueRoute.fullPath;await router.replace({query:{keyword:query.keyword||undefined,recordStatus:query.status||undefined,supplierId:query.supplier||undefined,warehouseId:query.warehouse||undefined,page:'1'}});if(vueRoute.fullPath===before)await loadScreen()}
 function resetQuery(){query.keyword='';query.status='';query.supplier='';query.warehouse='';void runQuery()}
 function pageChanged(value:number){page.value=value;void router.replace({query:{...vueRoute.query,page:String(value)}})}
 
@@ -205,20 +207,30 @@ function openEdit(id: string) { go(id + '/edit') }
 
 /* form: business facts and readonly allocated identity */
 const form=reactive<Receipt>({id:'',receiptNo:'',supplier:'',warehouse:'',purchaseOrderNo:'',deliveryNoteNo:'',transportCheckPassed:null,recordStatus:'DRAFT',receivedAt:'',createdBy:'',items:[blankItem()],audit:[]})
-const errors=ref<string[]>([]), baseline=ref(''), saving=ref(false), activeCheckIndex=ref(0), extraOpen=ref(false)
-const selectedItem=computed(()=>form.items[activeCheckIndex.value])
+const errors=ref<string[]>([]), baseline=ref(''), saving=ref(false)
+const lineModalOpen=ref(false), lineEditingIndex=ref(-1), lineModalErrors=ref<string[]>([]), removeLineIndex=ref<number|null>(null)
+const lineDraft=reactive<Item>(blankItem())
 const checkOptions=[{value:'UNKNOWN',label:'未检查'},{value:'PASS',label:'通过'},{value:'FAIL',label:'不通过'}]
 const checkCode=(v:boolean|null|undefined)=>v==null?'UNKNOWN':v?'PASS':'FAIL'
 const itemUnits=(it:Item)=>[...new Set([...live.unitIds,it.unit].filter(Boolean))]
+function checkSummaryLabel(it:Item){
+  if(checkLabels.some(([k])=>it[k]===false))return {text:'不通过',color:'red'}
+  const okCount=checkLabels.filter(([k])=>it[k]===true).length
+  if(okCount===checkLabels.length)return {text:'5/5 全部通过',color:'green'}
+  return {text:`${okCount}/5 已通过`,color:'orange'}
+}
 function initForm(){
- errors.value=[];activeCheckIndex.value=0;extraOpen.value=false
+ errors.value=[];lineModalOpen.value=false;lineEditingIndex.value=-1;lineModalErrors.value=[];removeLineIndex.value=null
  if(route.value.mode==='edit'&&current.value)Object.assign(form,JSON.parse(JSON.stringify(current.value)))
- else Object.assign(form,{id:'',version:0,inputContract:SOURCE_CONTRACT,receiptNo:'',supplier:'',warehouse:'',purchaseOrderNo:'',deliveryNoteNo:'',acceptanceText:'',transportCheckPassed:null,recordStatus:'DRAFT',arrivalDate:localDate(),receivedAt:'',createdBy:auth.identity?.displayName||'',items:[blankItem()],audit:[]})
+ else Object.assign(form,{id:'',version:0,inputContract:SOURCE_CONTRACT,receiptNo:'',supplier:'',warehouse:'',purchaseOrderNo:'',deliveryNoteNo:'',acceptanceText:'',transportCheckPassed:null,recordStatus:'DRAFT',arrivalDate:localDate(),receivedAt:'',createdBy:auth.identity?.displayName||'',items:[],audit:[]})
  baseline.value=JSON.stringify(form)
 }
 async function leave(path:string){go(path)}
 function cancelForm(){void leave(route.value.mode==='edit'&&current.value?current.value.id:'list')}
-onBeforeRouteLeave(()=>!isForm.value||baseline.value===JSON.stringify(form)||new Promise<boolean>(resolve=>Modal.confirm({title:'放弃未保存的修改？',okText:'放弃修改',cancelText:'继续编辑',onOk:()=>resolve(true),onCancel:()=>resolve(false)})))
+const leaveOpen=ref(false)
+let leaveResolver:((ok:boolean)=>void)|null=null
+function resolveLeave(ok:boolean){leaveOpen.value=false;const r=leaveResolver;leaveResolver=null;r?.(ok)}
+onBeforeRouteLeave(()=>!isForm.value||baseline.value===JSON.stringify(form)||new Promise<boolean>(resolve=>{leaveResolver=resolve;leaveOpen.value=true}))
 
 function clearLotFacts(it:Item){it.manufacturerLotNo='';it.supplierLotNo='';it.manufactureDate='';it.expiryDate='';it.retestDate='';checkLabels.forEach(([k])=>it[k]=null)}
 const lineEpoch=new Map<string,number>()
@@ -242,8 +254,49 @@ async function selectSupplier(id:string){
 async function selectWarehouse(id:string){if(form.warehouse===id)return;form.warehouse=id;form.items.forEach(it=>it.location='');try{await live.locations(id)}catch(e){errors.value=[errorMessage(e)]}}
 function selectUnit(it:Item,id:string|null){if(it.unit!==id){it.unit=id||'';it.receivedQty=''}}
 
-function addItem(){form.items.push(blankItem());activeCheckIndex.value=form.items.length-1}
-function removeItem(index:number){const it=form.items[index];if(!it||it.saved||form.items.length<=1)return;form.items.splice(index,1);activeCheckIndex.value=Math.min(activeCheckIndex.value,form.items.length-1)}
+function openAddLine(){
+  lineEditingIndex.value=-1
+  lineModalErrors.value=[]
+  Object.assign(lineDraft,blankItem())
+  lineModalOpen.value=true
+}
+function openEditLine(index:number){
+  const target=form.items[index]
+  if(!target)return
+  lineEditingIndex.value=index
+  lineModalErrors.value=[]
+  Object.assign(lineDraft,JSON.parse(JSON.stringify(target)))
+  lineModalOpen.value=true
+}
+function validateLineItem(it:Item,editIndex:number):string[]{
+  const out:string[]=[]
+  if(!materialInfo(it.material))out.push('请选择物料')
+  if(!it.lotNo||form.items.some((row,idx)=>idx!==editIndex&&row.lotNo===it.lotNo))out.push('内部物料批号缺失或与其他明细重复，请核对自动赋号')
+  const source=sourceFor(it.material,form.supplier)
+  if(form.supplier&&(!source||!it.manufacturerName||source.manufacturer!==it.manufacturerName))out.push('当前供应商无匹配的生产企业/供货来源')
+  if(!it.manufacturerLotNo.trim())out.push('请依据实物填写生产批号')
+  if(!/^\d{1,12}(\.\d{1,6})?$/.test(it.receivedQty)||Number(it.receivedQty)<=0)out.push('收货数量必须大于 0，最多 6 位小数')
+  if(!itemUnits(it).includes(it.unit))out.push('请选择物料适用单位')
+  if(form.warehouse&&!warehouseLocations(form.warehouse).includes(it.location))out.push('库位必须属于当前收货仓库')
+  if(!Number.isSafeInteger(Number(it.packageCount))||Number(it.packageCount)<1)out.push('包装件数必须为正整数')
+  if(it.manufactureDate&&(it.manufactureDate>localDate()||(it.expiryDate&&it.expiryDate<it.manufactureDate)||(it.retestDate&&it.retestDate<it.manufactureDate)))out.push('生产日期/有效期/复验日期顺序不正确')
+  return out
+}
+function confirmLineModal(){
+  const errs=validateLineItem(lineDraft,lineEditingIndex.value)
+  lineModalErrors.value=errs
+  if(errs.length)return
+  const committed:Item={...JSON.parse(JSON.stringify(lineDraft)),packageCount:Number(lineDraft.packageCount)}
+  if(lineEditingIndex.value<0)form.items.push(committed)
+  else form.items[lineEditingIndex.value]=committed
+  lineModalOpen.value=false
+}
+function confirmRemoveLine(){
+  if(removeLineIndex.value===null)return
+  const it=form.items[removeLineIndex.value]
+  if(it&&!it.saved)form.items.splice(removeLineIndex.value,1)
+  removeLineIndex.value=null
+}
 function validateRecord(r:Receipt,confirm=false):string[]{
   const out:string[]=[]
   if(!r.receiptNo.trim())out.push('请填写收货单号')
@@ -289,7 +342,8 @@ function syncErrorAssociations(){
   errors.value.forEach((text,i)=>{const el=errorControl(text);if(el){const old=el.getAttribute('aria-describedby');el.setAttribute('aria-invalid','true');el.setAttribute('data-receipt-error','true');el.setAttribute('aria-describedby',(old?old+' ':'')+'receipt-error-'+i)}})
 }
 function focusError(text:string){
-  const row=/^第 (\d+) 行：/.exec(text);if(row)activeCheckIndex.value=Number(row[1])-1
+  const row=/^第 (\d+) 行：/.exec(text)
+  if(row){openEditLine(Number(row[1])-1);return}
   const target=errorControl(text);target?.scrollIntoView({block:'center',inline:'center'});target?.focus()
 }
 async function saveDraft(){
@@ -320,7 +374,7 @@ async function confirmReceipt(){
 
 function showRequest(item: Item) {const id=inspectionByItem.value[item.id]?.inspectionRequest?.id;if(!id){message.error('请验单关联尚未加载，请重新打开收货详情');return}void router.push({path:`/quality/inspection-requests/${id}`,query:vueRoute.query})}
 async function refreshAttachments(){await loadScreen()}
-watch(()=>vueRoute.fullPath,()=>void loadScreen(),{immediate:true})
+watch(()=>vueRoute.fullPath,()=>{syncQueryFromRoute();void loadScreen()},{immediate:true})
 
 function onQualityVisibility(open:boolean){if(!open)nextTick(()=>document.querySelector<HTMLElement>('[aria-label="批次质量情况"]')?.focus())}
 function qualityTag(status?: QualityStatus) {
@@ -385,9 +439,12 @@ function inventoryTag(status?: InventoryStatus) {
         </section>
       </template>
 
-      <!-- T2: original mockup region order, compact row table, separate checks, one bottom save -->
+      <!-- T2: approved centered-modal child list (MES_QUALITY_T2_CHILD_MODAL_20261208_APPROVED) -->
       <template v-else-if="isForm">
-        <div class="receipt-titlebar bpm-form-title"><div><a-button @click="cancelForm"><ArrowLeftOutlined/> 返回收货记录</a-button><h1>{{route.mode==='edit'?'编辑收货单':'新增收货单'}}</h1></div><a-tag>草稿</a-tag></div>
+        <div class="receipt-titlebar bpm-form-title">
+          <div class="t2-title-group"><h1>{{route.mode==='edit'?'编辑原辅料收货单':'新增原辅料收货单'}}</h1><a-tag>草稿</a-tag></div>
+          <a-space><a-button type="primary" :loading="saving" :disabled="formBlocked" @click="saveDraft">保存草稿</a-button><a-button @click="cancelForm">取消</a-button></a-space>
+        </div>
         <a-alert v-if="formBlocked" type="error" message="该收货单不存在、没有编辑权限、存储不可用或已经确认，不能进入编辑。"/>
         <template v-else>
         <a-alert v-if="errors.length" class="bpm-errors" type="error" show-icon><template #message>输入已保留，请核对</template><template #description><div v-for="(e,errorIndex) in errors" :key="e" :id="'receipt-error-'+errorIndex"><button type="button" class="receipt-link bpm-error-link" @click="focusError(e)">{{e}}</button></div></template></a-alert>
@@ -395,7 +452,7 @@ function inventoryTag(status?: InventoryStatus) {
           <section class="receipt-card" data-region="basic">
             <div class="receipt-card-head"><h2>收货基本信息</h2></div>
             <div class="bpm-basic-grid">
-              <label class="bpm-field"><span>收货单号</span><div class="bpm-control"><a-input v-model:value="form.receiptNo" aria-label="收货单号" :aria-invalid="!!baseError('收货单号')" maxlength="80"/><small v-if="baseError('收货单号')" class="bpm-error">{{baseError('收货单号')}}</small></div></label>
+              <label class="bpm-field"><span>收货单号 <em>*</em></span><div class="bpm-control"><a-input v-model:value="form.receiptNo" aria-label="收货单号" :aria-invalid="!!baseError('收货单号')" maxlength="80"/><small v-if="baseError('收货单号')" class="bpm-error">{{baseError('收货单号')}}</small></div></label>
               <label class="bpm-field"><span>到货日期 <em>*</em></span><a-input v-model:value="form.arrivalDate" aria-label="到货日期" type="date"/></label>
               <label class="bpm-field"><span>运输检查</span><a-select :value="checkCode(form.transportCheckPassed)" @change="(v:string)=>form.transportCheckPassed=checkValue(v)" aria-label="运输检查" :options="checkOptions"/></label>
               <label class="bpm-field"><span>供应商 <em>*</em></span><WmsLookup :model-value="form.supplier" resource="suppliers" label="供应商" @update:model-value="selectSupplier"/></label>
@@ -405,41 +462,29 @@ function inventoryTag(status?: InventoryStatus) {
             </div>
           </section>
           <section class="receipt-card" data-region="lines">
-            <div class="receipt-card-head"><h2>收货明细</h2><a-button type="primary" @click="addItem"><PlusOutlined/> 添加收货明细</a-button></div>
-            <p class="receipt-live-scroll-hint">明细表可左右滚动查看全部信息；点击校验提示可定位到对应字段。</p>
-            <div class="bpm-scroll" tabindex="0" aria-label="收货明细表，可横向滚动">
-              <table class="bpm-lines"><colgroup><col style="width:2.6778%"><col style="width:5.6904%"><col style="width:8.7866%"><col style="width:5.4393%"><col style="width:9.9582%"><col style="width:11.6318%"><col style="width:8.9540%"><col style="width:6.3598%"><col style="width:5.6904%"><col style="width:4.6862%"><col style="width:6.7782%"><col style="width:8.6192%"><col style="width:8.6192%"><col style="width:6.1088%"></colgroup>
-                <thead><tr><th>序号</th><th>物料编码</th><th>物料名称</th><th>规格</th><th>内部物料批号</th><th>生产企业</th><th>生产批号</th><th>收货数量</th><th>单位</th><th>包装件数</th><th>库位</th><th>生产日期</th><th>有效期至</th><th>操作</th></tr></thead>
-                <tbody><tr v-for="(it,i) in form.items" :key="it.id" :class="{selected:activeCheckIndex===i,invalid:errors.some(e=>e.startsWith(`第 ${i+1} 行：`))}" :data-row="i+1">
-                  <td><button type="button" class="receipt-link" :aria-label="'核对第'+(i+1)+'行'" @click="activeCheckIndex=i">{{i+1}}</button></td>
-                  <td>{{it.materialCode||'—'}}</td>
-                  <td><ProcessLookup :model-value="it.material" resource="materials" :label="'物料名称 '+(i+1)" :disabled="!!it.saved" @update:model-value="v=>selectMaterial(it,v)"/></td>
-                  <td>{{it.spec||'—'}}</td>
-                  <td><input :value="it.lotNo" :aria-label="'内部物料批号 '+(i+1)" :title="it.lotNo" readonly placeholder="选物料后自动分配" class="bpm-readonly"/></td>
-                  <td><span :aria-label="'生产企业 '+(i+1)">{{it.manufacturerName||'待匹配供货来源'}}</span><small v-if="it.material&&!it.manufacturerName" class="bpm-error">请选择匹配的供应商</small></td>
-                  <td><input v-model="it.manufacturerLotNo" :aria-label="'生产批号 '+(i+1)" :aria-invalid="!!rowError(i,'生产批号')" placeholder="按实物录入" maxlength="100"/><small v-if="rowError(i,'生产批号')" class="bpm-error">{{rowError(i,'生产批号')}}</small></td>
-                  <td><input v-model="it.receivedQty" :aria-label="'收货数量 '+(i+1)" :aria-invalid="!!rowError(i,'收货数量')" inputmode="decimal" placeholder="0.000"/><small v-if="rowError(i,'收货数量')" class="bpm-error">{{rowError(i,'收货数量')}}</small></td>
-                  <td><ProcessLookup :model-value="it.unit" resource="units" :label="'收货单位 '+(i+1)" @update:model-value="v=>selectUnit(it,v)"/></td>
-                  <td><a-input-number v-model:value="it.packageCount" :aria-label="'包装件数 '+(i+1)" :min="1" :precision="0" :controls="false"/></td>
-                  <td><WmsLookup v-model="it.location" resource="locations" :warehouse-id="form.warehouse" :label="'存放库位 '+(i+1)"/></td>
-                  <td><input v-model="it.manufactureDate" :aria-label="'生产日期 '+(i+1)" type="date"/></td>
-                  <td><input v-model="it.expiryDate" :aria-label="'有效期至 '+(i+1)" type="date"/></td>
-                  <td><button class="receipt-link" type="button" @click="activeCheckIndex=i;extraOpen=true">编辑</button><button v-if="!it.saved&&form.items.length>1" class="receipt-link" type="button" @click="removeItem(i)">删除</button><span v-else-if="it.saved" class="bpm-muted">已保留</span></td>
-                </tr></tbody>
+            <div class="receipt-card-head"><h2>物料明细（{{form.items.length}} 项）</h2><a-button type="primary" @click="openAddLine"><PlusOutlined/> 新增物料明细</a-button></div>
+            <div class="receipt-table-overflow" tabindex="0" aria-label="物料明细摘要表">
+              <table class="receipt-table receipt-summary-table">
+                <thead><tr><th>序号</th><th>物料名称</th><th>内部物料批号</th><th>生产企业 / 生产批号</th><th>收货数量</th><th>包装件数</th><th>存放库位</th><th>有效期至</th><th>到货检查</th><th>操作</th></tr></thead>
+                <tbody>
+                  <tr v-for="(it,i) in form.items" :key="it.id" :class="{invalid:errors.some(e=>e.startsWith(`第 ${i+1} 行：`))}" :data-row="i+1">
+                    <td>{{i+1}}</td>
+                    <td><b>{{it.materialName||'未选物料'}}</b><small>{{it.materialCode||'—'}}{{it.spec?' · '+it.spec:''}}</small></td>
+                    <td>{{it.lotNo||'自动分配'}}</td>
+                    <td><span>{{it.manufacturerName||'待匹配'}}</span><small>{{it.manufacturerLotNo||'未填生产批号'}}</small></td>
+                    <td class="bpm-quantity">{{it.receivedQty?receiptDisplayQuantity(it.receivedQty)+' '+unitLabel(it.unit):'—'}}</td>
+                    <td>{{it.packageCount}} 件<small v-if="it.packageSpec">{{it.packageSpec}}</small></td>
+                    <td>{{it.location?locationLabel(it.location):'—'}}</td>
+                    <td>{{it.expiryDate||'—'}}</td>
+                    <td><a-tag :color="checkSummaryLabel(it).color">{{checkSummaryLabel(it).text}}</a-tag></td>
+                    <td class="receipt-actions-cell"><span class="receipt-row-actions"><button class="receipt-link" type="button" @click="openEditLine(i)">编辑</button><button v-if="!it.saved" class="receipt-link receipt-danger-link" type="button" @click="removeLineIndex=i">移除</button><span v-else class="bpm-muted">已保留</span></span></td>
+                  </tr>
+                  <tr v-if="!form.items.length"><td colspan="10" class="receipt-empty">暂无物料明细，请点击右上角「新增物料明细」在居中弹窗中录入</td></tr>
+                </tbody>
               </table>
             </div>
           </section>
-          <section class="receipt-card" data-region="quality">
-            <div class="receipt-card-head"><h2>到货质量核对</h2><label class="bpm-field bpm-check-picker"><span>当前批次</span><a-select v-model:value="activeCheckIndex" aria-label="当前核对批次" :options="form.items.map((x,i)=>({value:i,label:(i+1)+' · '+(x.materialName||'未选物料')+' · '+(x.lotNo||'尚未赋号')}))"/></label></div>
-            <div class="bpm-quality-layout">
-              <div><div v-if="selectedItem" class="bpm-check-grid">
-                <label class="bpm-check-card"><span>运输条件</span><select :value="checkCode(form.transportCheckPassed)" @change="form.transportCheckPassed=checkValue(($event.target as HTMLSelectElement).value)" aria-label="核对运输条件"><option v-for="o in checkOptions" :key="o.value" :value="o.value">{{o.label}}</option></select></label>
-                <label v-for="[key,label] in checkLabels" :key="key" class="bpm-check-card"><span>{{label==='破损'?'无破损':label==='污染'?'无污染':label==='标签'?'标签信息':label+'完整'}}</span><select :value="checkCode(selectedItem?.[key])" @change="selectedItem && (selectedItem[key]=checkValue(($event.target as HTMLSelectElement).value))" :aria-label="label+'检查'"><option v-for="o in checkOptions" :key="o.value" :value="o.value">{{o.label}}</option></select></label>
-              </div><p class="bpm-check-note">检查按当前物料批次分别记录。未检查或不通过时可保存草稿，不得确认收货。</p></div>
-              <aside class="bpm-business-note"><b>收货业务提示</b><p>收货确认不等于质量放行。</p><p>内部批号由系统分配，生产批号依据实物核对。</p><p>确认后的必验物料保持待验，未放行不得生产使用。</p></aside>
-            </div>
-          </section>
-          <div class="bpm-live-extra"><label class="bpm-field"><span>验收信息</span><a-textarea v-model:value="form.acceptanceText" aria-label="验收信息" :rows="2" maxlength="1000"/></label><label v-if="route.mode==='edit'" class="bpm-field"><span>修改原因 *</span><a-textarea v-model:value="form.reason" aria-label="修改原因" :rows="2" maxlength="1000"/></label></div><div class="receipt-form-footer bpm-footer"><span class="bpm-muted">按批次核对来源、生产批号与数量</span><a-space><a-button type="primary" html-type="submit" :loading="saving">保存草稿</a-button><a-button @click="cancelForm">取消</a-button></a-space></div>
+          <div class="bpm-live-extra"><label class="bpm-field"><span>验收信息</span><a-textarea v-model:value="form.acceptanceText" aria-label="验收信息" :rows="2" maxlength="1000"/></label><label v-if="route.mode==='edit'" class="bpm-field"><span>修改原因 *</span><a-textarea v-model:value="form.reason" aria-label="修改原因" :rows="2" maxlength="1000"/></label></div><div class="receipt-form-footer bpm-footer"><span class="bpm-muted">确认收货不等于质量放行；必验物料须经请验、取样、检验及独立 QA 放行后方可用于生产</span><a-space><a-button type="primary" html-type="submit" :loading="saving">保存草稿</a-button><a-button @click="cancelForm">取消</a-button></a-space></div>
         </form></template>
       </template>
 
@@ -477,17 +522,17 @@ function inventoryTag(status?: InventoryStatus) {
           <p class="bpm-table-scroll-hint">窗口较窄时，可在表格内左右滚动；操作列固定在右侧。</p>
           <div class="receipt-table-overflow" tabindex="0" aria-label="明细表格，可横向滚动">
             <table class="receipt-table receipt-flow-table">
-              <colgroup><col style="width:2.5%"><col style="width:5%"><col style="width:6.5%"><col style="width:5%"><col style="width:9.5%"><col style="width:11%"><col style="width:8.5%"><col style="width:4.5%"><col style="width:3%"><col style="width:4.5%"><col style="width:6%"><col style="width:5%"><col style="width:8%"><col style="width:6%"><col style="width:8.5%"><col style="width:6%"></colgroup>
+              <colgroup><col style="width:2.5%"><col style="width:5%"><col style="width:6.5%"><col style="width:5%"><col style="width:9%"><col style="width:10.5%"><col style="width:8%"><col style="width:4.5%"><col style="width:3%"><col style="width:4.5%"><col style="width:6.5%"><col style="width:6.5%"><col style="width:8%"><col style="width:5.5%"><col style="width:8%"><col style="width:7%"></colgroup>
               <thead><tr><th>序号</th><th>物料编码</th><th>物料名称</th><th>规格</th><th>内部物料批号</th><th>生产企业</th><th>生产批号</th><th>数量</th><th>单位</th><th>包装件数</th><th>质量 / 库存</th><th>是否已请验</th><th>请验单号</th><th>有效期至</th><th>到货检查</th><th>操作</th></tr></thead>
               <tbody>
                 <tr v-for="(it,rowIndex) in current.items" :key="it.id">
                   <td>{{rowIndex+1}}</td><td>{{it.materialCode}}</td><td><b>{{it.materialName}}</b></td><td>{{it.spec||'—'}}</td>
-                  <td>{{it.lotNo}}</td><td>{{it.manufacturerName||'未记录'}}</td><td>{{it.manufacturerLotNo||'未记录生产批号'}}</td>
+                  <td><button v-if="it.lotId&&can('wms:inventory:view')" class="receipt-link" @click="router.push(`/wms/material-lots/${it.lotId}`)">{{it.lotNo}}</button><template v-else>{{it.lotNo}}</template></td><td>{{it.manufacturerName||'未记录'}}</td><td>{{it.manufacturerLotNo||'未记录生产批号'}}</td>
                   <td class="bpm-quantity">{{receiptDisplayQuantity(it.receivedQty)}}</td><td>{{unitLabel(it.unit)}}</td><td>{{it.packageCount}}</td>
                   <td><div class="receipt-flow-quality"><a-tag v-if="it.qualityStatus" :color="qualityTag(it.qualityStatus)">{{qualityLabels[it.qualityStatus]}}</a-tag><a-tag v-if="it.inventoryStatus" :color="inventoryTag(it.inventoryStatus)">{{inventoryLabels[it.inventoryStatus]}}</a-tag><span v-if="!it.qualityStatus" class="receipt-muted">未生成物料批</span></div></td>
                   <td><a-tag v-if="inspectionByItem[it.id]?.inspectionRequest" color="blue">已请验</a-tag><a-tag v-else color="default">未请验</a-tag></td>
                   <td>{{inspectionByItem[it.id]?.inspectionRequest?.requestNo||'—'}}</td><td>{{it.expiryDate||'—'}}</td>
-                  <td class="bpm-detail-checks"><details class="bpm-check-disclosure"><summary :aria-label="it.material+'到货检查明细：'+(checkLabels.some(([k])=>it[k]===false)?'不通过':checkLabels.some(([k])=>it[k]==null)?'待核对':'已通过')">{{checkLabels.some(([k])=>it[k]===false)?'不通过':checkLabels.some(([k])=>it[k]==null)?'待核对':'已通过'}}</summary><div><span v-for="[key,label] in checkLabels" :key="key" class="receipt-check-tag" :class="it[key]==null?'pending':it[key]?'ok':'bad'">{{label}}：{{checkText(it[key])}}</span><small>生产日期：{{it.manufactureDate||'—'}}</small><small>库位：{{it.location||'—'}}</small></div></details></td>
+                  <td class="bpm-detail-checks"><details class="bpm-check-disclosure"><summary :aria-label="(it.materialName||it.materialCode||it.material)+'到货检查明细：'+(checkLabels.some(([k])=>it[k]===false)?'不通过':checkLabels.some(([k])=>it[k]==null)?'待核对':'已通过')">{{checkLabels.some(([k])=>it[k]===false)?'不通过':checkLabels.some(([k])=>it[k]==null)?'待核对':'已通过'}}</summary><div><span v-for="[key,label] in checkLabels" :key="key" class="receipt-check-tag" :class="it[key]==null?'pending':it[key]?'ok':'bad'">{{label}}：{{checkText(it[key])}}</span><small>生产日期：{{it.manufactureDate||'—'}}</small><small>库位：{{locationLabel(it.location)}}</small></div></details></td>
                   <td><button v-if="current.recordStatus === 'APPROVED' && inspectionByItem[it.id]?.canCreate" class="receipt-link" :disabled="!!generatingInspectionItem" :aria-label="'生成请验单 '+it.lotNo" @click="generateInspectionRequest(it)">生成请验单</button><button v-else-if="inspectionByItem[it.id]?.inspectionRequest?.id" class="receipt-link" :aria-label="'查看请验单 '+it.lotNo" @click="showRequest(it)">查看</button><span v-else class="receipt-muted">{{current.recordStatus==='DRAFT'?'先确认收货':'无操作权限或无需请验'}}</span></td>
                 </tr>
               </tbody>
@@ -506,44 +551,79 @@ function inventoryTag(status?: InventoryStatus) {
     </section>
   </div>
 
-  <a-modal v-model:open="extraOpen" title="收货明细补充" :footer="null" :width="620" wrap-class-name="bpm-dialog">
-    <div v-if="selectedItem" class="bpm-extra-fields"><p>{{selectedItem.materialName}} · {{selectedItem.lotNo}}</p>
-      <label class="bpm-field"><span>包装规格</span><a-input v-model:value="selectedItem.packageSpec" aria-label="补充包装规格"/></label>
-      <label class="bpm-field"><span>复验日期</span><a-input v-model:value="selectedItem.retestDate" type="date" aria-label="复验日期"/></label>
-      <label class="bpm-field"><span>容器</span><WmsLookup v-model="selectedItem.container" resource="containers" label="收货容器"/></label>
-      <label class="bpm-field"><span>供货方另行标识</span><a-input v-model:value="selectedItem.supplierLotNo" aria-label="供货方另行标识" placeholder="仅在随货文件确有不同标识时记录"/></label>
-      <a-button type="primary" @click="extraOpen=false">完成</a-button>
+  <!-- Centered modal for receipt line create/edit (MES_QUALITY_T2_CHILD_MODAL_20261208_APPROVED) -->
+  <a-modal v-model:open="lineModalOpen" centered :width="820" :mask-closable="false" :title="lineEditingIndex<0?'新增物料明细':'编辑物料明细'" wrap-class-name="bpm-dialog">
+    <a-alert v-if="lineModalErrors.length" type="error" show-icon class="bpm-errors" :message="`请修正 ${lineModalErrors.length} 项校验错误`" :description="lineModalErrors.join('；')"/>
+    <div class="t2-line-modal-grid">
+      <label class="bpm-field"><span>物料名称 <em>*</em></span><ProcessLookup :model-value="lineDraft.material" resource="materials" label="弹窗物料名称" :disabled="!!lineDraft.saved" @update:model-value="v=>selectMaterial(lineDraft,v)"/></label>
+      <label class="bpm-field"><span>内部物料批号</span><a-input :value="lineDraft.lotNo" aria-label="弹窗内部物料批号" readonly placeholder="选择物料后自动分配"/></label>
+      <label class="bpm-field"><span>生产企业</span><a-input :value="lineDraft.manufacturerName||'待匹配供货来源'" aria-label="弹窗生产企业" readonly/></label>
+      <label class="bpm-field"><span>生产批号 <em>*</em></span><a-input v-model:value="lineDraft.manufacturerLotNo" aria-label="弹窗生产批号" placeholder="按实物录入" maxlength="100"/></label>
+      <label class="bpm-field"><span>收货数量 <em>*</em></span><a-input v-model:value="lineDraft.receivedQty" aria-label="弹窗收货数量" inputmode="decimal" placeholder="0.000"/></label>
+      <label class="bpm-field"><span>收货单位 <em>*</em></span><ProcessLookup :model-value="lineDraft.unit" resource="units" label="弹窗收货单位" @update:model-value="v=>selectUnit(lineDraft,v)"/></label>
+      <label class="bpm-field"><span>包装件数 <em>*</em></span><a-input-number v-model:value="lineDraft.packageCount" aria-label="弹窗包装件数" :min="1" :precision="0" style="width:100%"/></label>
+      <label class="bpm-field"><span>包装规格</span><a-input v-model:value="lineDraft.packageSpec" aria-label="弹窗包装规格" placeholder="如 25 kg/桶"/></label>
+      <label class="bpm-field"><span>存放库位 <em>*</em></span><WmsLookup v-model="lineDraft.location" resource="locations" :warehouse-id="form.warehouse" label="弹窗存放库位"/></label>
+      <label class="bpm-field"><span>收货容器</span><WmsLookup v-model="lineDraft.container" resource="containers" label="弹窗收货容器"/></label>
+      <label class="bpm-field"><span>生产日期</span><a-input v-model:value="lineDraft.manufactureDate" aria-label="弹窗生产日期" type="date"/></label>
+      <label class="bpm-field"><span>有效期至</span><a-input v-model:value="lineDraft.expiryDate" aria-label="弹窗有效期至" type="date"/></label>
+      <label class="bpm-field"><span>复验日期</span><a-input v-model:value="lineDraft.retestDate" aria-label="弹窗复验日期" type="date"/></label>
+      <label class="bpm-field"><span>供货方另行标识</span><a-input v-model:value="lineDraft.supplierLotNo" aria-label="弹窗供货方另行标识" placeholder="选填"/></label>
+      <div class="t2-line-checks">
+        <span class="t2-checks-label">到货检查</span>
+        <div class="t2-checks-grid">
+          <label v-for="[key,label] in checkLabels" :key="key" class="t2-check-item"><span>{{label==='破损'?'无破损':label==='污染'?'无污染':label==='标签'?'标签信息':label+'完整'}}</span><a-select size="small" :value="checkCode(lineDraft[key])" :aria-label="label+'检查'" :options="checkOptions" @change="(v:string)=>lineDraft[key]=checkValue(v)"/></label>
+        </div>
+      </div>
     </div>
+    <template #footer><a-button type="primary" @click="confirmLineModal">确定</a-button><a-button @click="lineModalOpen=false">取消</a-button></template>
+  </a-modal>
+
+  <a-modal :open="removeLineIndex!==null" centered :width="420" :mask-closable="false" title="确认移除物料明细" @cancel="removeLineIndex=null">
+    <p>确定从当前收货单移除该条物料明细吗？保存草稿前可通过取消离开放弃修改。</p>
+    <template #footer><a-button type="primary" danger @click="confirmRemoveLine">确认移除</a-button><a-button @click="removeLineIndex=null">取消</a-button></template>
   </a-modal>
   <!-- confirm modal -->
   <a-modal v-model:open="confirmOpen" title="确认收货" :footer="null" :width="580" wrap-class-name="bpm-dialog"><a-alert v-if="confirmErrors.length" type="error" :message="confirmErrors.join('；')"/>
     <p>确认后生成物料批与收货流水。质量和库存状态按该物料是否必验及已批准放行规则执行，不由页面直接判定。</p>
     <a-alert type="info" show-icon message="确认收货不等于质量放行；请验、取样、检验、QA 放行是后续独立流程。" />
     <label class="receipt-modal-field"><span>确认原因 <em>*</em></span><a-textarea v-model:value="confirmReason" aria-label="确认原因" :rows="3" placeholder="记录确认依据，如到货核对、运输检查、随货文件核对结果" /></label>
-    <div class="receipt-modal-actions"><a-button type="primary" @click="confirmReceipt">确认收货</a-button><a-button @click="confirmOpen = false">取消</a-button></div>
+    <div class="receipt-modal-actions"><a-button type="primary" :loading="saving" :disabled="saving" @click="confirmReceipt">确认收货</a-button><a-button :disabled="saving" @click="confirmOpen = false">取消</a-button></div>
+  </a-modal>
+
+  <a-modal :open="leaveOpen" title="放弃未保存的修改？" :width="420" :mask-closable="false" @cancel="resolveLeave(false)">
+    <p>离开当前页面将放弃未保存的收货单内容，是否继续？</p>
+    <template #footer><a-button type="primary" danger @click="resolveLeave(true)">放弃修改</a-button><a-button @click="resolveLeave(false)">继续编辑</a-button></template>
   </a-modal>
 
   <!-- quality details dialog -->
-  <a-modal :footer="null" v-model:open="qualityOpen" title="批次质量情况" :width="440" root-class-name="bpm-quality-modal" @after-open-change="onQualityVisibility">
+  <a-modal :footer="null" v-model:open="qualityOpen" title="批次质量情况" :width="480" root-class-name="bpm-quality-modal" @after-open-change="onQualityVisibility">
     <p class="receipt-modal-tip">各批次独立请验和质量管理，不以收货单状态统一判定放行；QA 放行在物料批次 360/物料放行页面完成。</p>
     <div v-for="it in current?.items || []" :key="it.id" class="receipt-modal-row">
       <div><b>{{ it.materialName }}</b><a-tag v-if="it.qualityStatus" :color="qualityTag(it.qualityStatus)">{{ qualityLabels[it.qualityStatus] }}</a-tag></div>
-      <small>{{ it.lotNo }} · {{ it.requestNo || '尚未请验' }} · {{ it.inventoryStatus ? inventoryLabels[it.inventoryStatus] : '未生成物料批' }}</small>
+      <small>{{ it.lotNo }} · {{ inspectionByItem[it.id]?.inspectionRequest?.requestNo || it.requestNo || '尚未请验' }} · {{ it.inventoryStatus ? inventoryLabels[it.inventoryStatus] : '未生成物料批' }}</small>
+      <a-space v-if="it.lotId" size="small" style="margin-top:4px"><a-button v-if="can('wms:inventory:view')" type="link" size="small" style="padding:0" @click="qualityOpen=false;router.push(`/wms/material-lots/${it.lotId}`)">查看物料批次 360°</a-button><a-button v-if="can('qa:material-release:view')" type="link" size="small" style="padding:0" @click="qualityOpen=false;router.push(`/qa/material-lots/${it.lotId}/review`)">物料放行审查</a-button></a-space>
     </div>
   </a-modal>
 </div>
 </template>
 
 <style scoped>
-.receipt-list-table{min-width:1250px;table-layout:auto}
+.receipt-list-table{min-width:880px;table-layout:auto}
 .receipt-scroll-guide{margin:2px 10px 8px;color:var(--mes-ui-secondary);font-size:12px}
-.receipt-list-table th:nth-child(5),.receipt-list-table td:nth-child(5){min-width:115px;white-space:nowrap}
-.receipt-list-table th:nth-child(6),.receipt-list-table td:nth-child(6){min-width:100px;white-space:nowrap}
-.receipt-list-table th:nth-child(7),.receipt-list-table td:nth-child(7){min-width:125px;white-space:nowrap}
-.receipt-list-table th:nth-child(1),.receipt-list-table td:nth-child(1){min-width:170px;white-space:nowrap}
-.receipt-list-table th:nth-child(2),.receipt-list-table td:nth-child(2){min-width:190px}
-.receipt-list-table th:nth-child(3),.receipt-list-table td:nth-child(3){min-width:250px}
-.receipt-list-table th:nth-child(8),.receipt-list-table td:nth-child(8){min-width:110px;white-space:nowrap}
+.receipt-list-table th:nth-child(1),.receipt-list-table td:nth-child(1){min-width:136px;white-space:nowrap}
+.receipt-list-table th:nth-child(2),.receipt-list-table td:nth-child(2){min-width:128px}
+.receipt-list-table th:nth-child(3),.receipt-list-table td:nth-child(3){min-width:152px}
+.receipt-list-table th:nth-child(4),.receipt-list-table td:nth-child(4){min-width:68px;white-space:nowrap}
+.receipt-list-table th:nth-child(5),.receipt-list-table td:nth-child(5){min-width:96px;white-space:nowrap}
+.receipt-list-table th:nth-child(6),.receipt-list-table td:nth-child(6){min-width:74px;white-space:nowrap}
+.receipt-list-table th:nth-child(7),.receipt-list-table td:nth-child(7){min-width:104px;white-space:nowrap}
+.receipt-list-table th:nth-child(8),.receipt-list-table td:nth-child(8){min-width:72px;white-space:nowrap}
+.receipt-live :deep(.receipt-bottom){grid-template-columns:1fr}
+.receipt-live :deep(.receipt-form-pair){color:#334155}
+.receipt-live :deep(.bpm-provenance-line){grid-template-columns:1fr 1.15fr}
+.receipt-live :deep(.receipt-flow-table){min-width:1460px!important}
+.receipt-live :deep(.receipt-flow-table th:last-child),.receipt-live :deep(.receipt-flow-table td:last-child),.receipt-live :deep(.receipt-list-table th:last-child),.receipt-live :deep(.receipt-list-table td:last-child){z-index:5;background:#f8fbff!important;border-left:1px solid #d5e2f0;box-shadow:-6px 0 10px -4px rgba(15,23,42,.16)}
 .receipt-flow-table{table-layout:fixed;min-width:0}
 .receipt-flow-table th,.receipt-flow-table td{padding:11px 8px;white-space:normal;word-break:break-word;font-size:12px}
 .receipt-flow-table th{font-size:11px}
@@ -568,7 +648,32 @@ function inventoryTag(status?: InventoryStatus) {
 .receipt-live .receipt-row-actions{display:inline-flex;align-items:center;gap:10px}
 .receipt-live .receipt-live-empty{padding:28px 16px;text-align:center;color:var(--mes-ui-secondary,#465c75);font-size:13px;overflow-wrap:anywhere}
 .receipt-live .receipt-live-scroll-hint{font-size:12px;color:var(--mes-ui-secondary,#465c75);padding:0 20px;margin:0 0 10px}
+.receipt-live .t2-title-group{display:flex;align-items:center;gap:12px}
+.receipt-live .receipt-summary-table{width:100%;min-width:940px;table-layout:auto}
+.receipt-live .receipt-summary-table th,.receipt-live .receipt-summary-table td{padding:10px 8px;white-space:normal;overflow-wrap:anywhere}
+.receipt-live .receipt-summary-table th:last-child,.receipt-live .receipt-summary-table td:last-child{position:sticky;right:0;background:#f8fbff;white-space:nowrap;z-index:4;border-left:1px solid #d5e2f0;box-shadow:-4px 0 8px -4px rgba(15,23,42,.14)}
+.receipt-live .receipt-danger-link{color:#c23d43}
+.t2-line-modal-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 20px;padding-top:4px}
+.t2-line-checks{grid-column:1/-1;display:flex;align-items:flex-start;gap:12px;padding-top:4px}
+.t2-checks-label{flex:0 0 120px;text-align:right;font-size:13px;color:#30445f;padding-top:4px;white-space:nowrap}
+.t2-checks-grid{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 12px}
+.t2-check-item{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 8px;background:#f8fbff;border:1px solid #e0eaf7;border-radius:4px;font-size:12px;color:#30445f}
+.t2-check-item :deep(.ant-select){width:82px}
 .receipt-live .bpm-scroll{scroll-padding-right:100px;scroll-padding-left:12px}
 @media(min-width:1586px){.receipt-live .receipt-live-scroll-hint{display:none}}
+:global(.bpm-dialog .t2-line-modal-grid){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 20px;padding-top:4px}
+:global(.bpm-dialog .t2-line-modal-grid .bpm-field){display:grid;grid-template-columns:108px minmax(0,1fr);align-items:center;gap:10px;min-width:0}
+:global(.bpm-dialog .t2-line-modal-grid .bpm-field>span){text-align:right;font-size:13px;color:#30445f;white-space:nowrap}
+:global(.bpm-dialog .t2-line-modal-grid .bpm-field>span em){color:#d04a4a;font-style:normal}
+:global(.bpm-dialog .t2-line-modal-grid .ant-select),
+:global(.bpm-dialog .t2-line-modal-grid .process-lookup),
+:global(.bpm-dialog .t2-line-modal-grid .wms-lookup),
+:global(.bpm-dialog .t2-line-modal-grid .ant-input),
+:global(.bpm-dialog .t2-line-modal-grid .ant-input-number){width:100%!important;min-width:0}
+:global(.bpm-dialog .t2-line-checks){grid-column:1/-1;display:flex;align-items:flex-start;gap:12px;padding-top:4px}
+:global(.bpm-dialog .t2-checks-label){flex:0 0 108px;text-align:right;font-size:13px;color:#30445f;padding-top:4px;white-space:nowrap}
+:global(.bpm-dialog .t2-checks-grid){flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 12px}
+:global(.bpm-dialog .t2-check-item){display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 8px;background:#f8fbff;border:1px solid #e0eaf7;border-radius:4px;font-size:12px;color:#30445f}
+:global(.bpm-dialog .t2-check-item .ant-select){width:82px!important}
 </style>
 

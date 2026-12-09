@@ -1,0 +1,7 @@
+{
+  "record": {"id":"859","sampleId":"1638","assignedTo":11567},
+  "sample": {"id":"1638","samplingTaskId":"880","unitId":"6","quantity":"1.00000000"},
+  "sampling": {"id":"880","plannedUnitId":"6","plannedSamplingQuantity":"2.00000000","details":[{"id":"830","unitId":"6","sampleQuantity":"2.00000000"}]},
+  "unit": {"id":"6","unitName":"张"},
+  "analyst": {"id":"11567","displayName":"周敏（QC检验）"}
+}

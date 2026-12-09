@@ -6,21 +6,27 @@ const props=defineProps<{field:string;modelValue:unknown;context:IncomingRow;dis
 const emit=defineEmits<{'update:modelValue':[string];select:[IncomingRow]}>()
 const options=ref<ReferenceOption[]>([]),loading=ref(false),error=ref(''),search=ref(''),page=ref(0),hasMore=ref(false)
 let sequence=0
+const boundOption=ref<ReferenceOption|null>(null)
+function optionsForRows(rows:IncomingRow[]){return referenceRows('plain',rows).map(option=>props.field==='mainBatchId'&&option.record.status==='RELEASED'?{...option,label:`${option.record.batchNo??option.value} · 已下达`}:option)}
 const contextKey=computed(()=>JSON.stringify([props.context.mainBatchId,props.context.finishedMaterialId,props.context.sampleId,props.context.investigationScope,props.context.materialLotId,props.context.materialId,props.context.inspectionRequestId,props.context.qcSpecificationVersionId,props.context.id,props.context.qcSpecificationItemId,props.context.reports,props.context.decisions,props.context.productId,props.context.processPackageId,props.context.prescriptionId,props.context.operations,props.context.processSnapshot,props.context.formulaItems,props.queryFilters]))
 async function list(url:string,params:Record<string,unknown>={}){const result=await api<Page<IncomingRow>>({url,params:{page:page.value,size:50,keyword:search.value||undefined,...params}});hasMore.value=(page.value+1)*50<result.total;return result.items}
 async function load(append=false){const current=++sequence;loading.value=true;error.value='';if(!append)page.value=0;hasMore.value=false
  try{
-  if(props.disabled&&props.modelValue){options.value=[{value:String(props.modelValue),label:`已绑定记录 ${props.modelValue}`,record:{id:props.modelValue}}];return}
+  if(props.disabled&&props.modelValue){
+   const selected=props.field==='mainBatchId'&&/^[1-9][0-9]*$/.test(String(props.modelValue))?optionsForRows([await api<IncomingRow>({url:`/main-batches/${props.modelValue}`})]):[{value:String(props.modelValue),label:`已绑定记录 ${props.modelValue}`,record:{id:props.modelValue}}]
+   if(current===sequence)options.value=selected;return
+  }
   const f=props.field,c=props.context;let rows:IncomingRow[]=[]
   if(f==='sampleId'&&c.investigationScope==='PRODUCTION'&&!String(c.mainBatchId??'').trim()){options.value=[];return};let request:IncomingRow|undefined
   if(c.inspectionRequestId)request=await api<IncomingRow>({url:`/quality/inspection-requests/${c.inspectionRequestId}`})
   const lotId=c.materialLotId??request?.materialLotId
   if(f==='mainBatchId')rows=await list('/main-batches',{productId:props.queryFilters?.productId||undefined,status:props.queryFilters?.status||undefined,productionSchemaVersion:props.queryFilters?.productionSchemaVersion})
   else if(['finishedMaterialId','materialId'].includes(f))rows=await list('/materials',f==='finishedMaterialId'?{materialType:'FINISHED',status:'ACTIVE'}:{status:'ACTIVE'})
-  else if(['qcSpecificationItemId','specificationItemId'].includes(f)){if(c.sampleId){const sample=await api<IncomingRow>({url:`/samples/${c.sampleId}`});const spec=await api<IncomingRow>({url:`/quality/specification-versions/${sample.qcSpecificationVersionId}`});rows=((spec.items??[]) as IncomingRow[]).map(i=>({...i,id:i.specificationItemId??i.id}))}}
+  else if(['qcSpecificationItemId','specificationItemId'].includes(f)){if(c.sampleId){const sample=await api<IncomingRow>({url:`/samples/${c.sampleId}`});const spec=await api<IncomingRow>({url:`/quality/specifications/${sample.qcSpecificationVersionId}`});rows=((spec.items??[]) as IncomingRow[]).map(i=>({...i,id:i.specificationItemId??i.id}))}}
   else if(f==='productionTestInstanceId')rows=await list('/quality/production-tests',{mainBatchId:c.mainBatchId})
-  else if(f==='locationId')rows=await list('/locations')
-  else if(f==='productId')rows=await list('/products',{status:'ACTIVE'})
+  else if(f==='locationId'||f==='sourceLocationId')rows=await list('/locations')
+  else if(f==='sourceContainerId')rows=await list('/containers')
+  else if(f==='productId')rows=(await list('/products',{status:'ACTIVE'})).map(product=>({...product,displayName:[product.productCode,product.productName,product.specification].filter(value=>value!==undefined&&value!==null&&value!=='').join(' · ')}))
   else if(f==='productionOrderId')rows=await list('/production-orders')
   else if(f==='processPackageId'){
    const packages=await list('/process-packages',{productId:c.productId||undefined});rows=packages.filter(root=>((root.currentDefinition??{}) as IncomingRow).status==='EFFECTIVE').map(root=>({...root,displayName:String(root.packageCode)}))
@@ -66,18 +72,21 @@ async function load(append=false){const current=++sequence;loading.value=true;er
    if(f==='originalExecutionId')rows=rows.filter(r=>!r.originalExecutionId)
    if(f==='selectedResultRevisionId'&&c.id){const executions=tasks.flatMap(t=>((t.items??[]) as IncomingRow[]).flatMap(i=>(i.executions??[]) as IncomingRow[]));const allowed=new Set(executions.filter(e=>String(e.approvedInvestigationId)===String(c.id)).map(e=>String(e.id)));rows=rows.filter(r=>allowed.has(String(r.testExecutionId)))}
   }
+  if(f==='mainBatchId'&&props.modelValue&&!rows.some(row=>String(row.id)===String(props.modelValue))&&/^[1-9][0-9]*$/.test(String(props.modelValue))&&!search.value){
+   try{const row=await api<IncomingRow>({url:`/main-batches/${props.modelValue}`});if(current!==sequence)return;boundOption.value=optionsForRows([row])[0]??null}catch(e){if(current===sequence)error.value=errorMessage(e)}
+  }
   if(current!==sequence)return
   if(['inspectionReportId','supersedesReportId'].includes(f))rows=rows.filter(r=>r.status==='APPROVED')
-  const next=referenceRows('plain',rows);options.value=append?[...options.value,...next.filter(v=>!options.value.some(x=>x.value===v.value))]:next
+  const next=optionsForRows(rows);options.value=append?[...options.value,...next.filter(v=>!options.value.some(x=>x.value===v.value))]:next
  }catch(e){if(current===sequence)error.value=errorMessage(e)}finally{if(current===sequence)loading.value=false}
 }
 let searchTimer:ReturnType<typeof setTimeout>|undefined
 function searchRecords(value:string){search.value=value;clearTimeout(searchTimer);++sequence;loading.value=false;searchTimer=setTimeout(()=>void load(),250)}
 function selected(raw:unknown){const value=raw==null?'':String(raw);emit('update:modelValue',value);const row=options.value.find(o=>o.value===value)?.record;if(row)emit('select',row)}
 function nextPage(event:UIEvent){const target=event.target as HTMLElement;if(hasMore.value&&!loading.value&&target.scrollTop+target.clientHeight>=target.scrollHeight-24){page.value++;void load(true)}}
-const choices=computed(()=>{const found=options.value.filter(o=>!['qcSpecificationItemId','specificationItemId','operationExecutionId','weighingRecordId','formulaItemId','parameterDefId','inspectionRequestItemId','supersedesDecisionId','optionalSpecificationItemIds'].includes(props.field)||!search.value||o.label.toLocaleLowerCase().includes(search.value.trim().toLocaleLowerCase()));return props.modelValue&&!options.value.some(o=>o.value===String(props.modelValue))?[{value:String(props.modelValue),label:`已绑定记录 ${props.modelValue}`},...found]:found})
+const choices=computed(()=>{const found=options.value.filter(o=>!['qcSpecificationItemId','specificationItemId','operationExecutionId','weighingRecordId','formulaItemId','parameterDefId','inspectionRequestItemId','supersedesDecisionId','optionalSpecificationItemIds'].includes(props.field)||!search.value||o.label.toLocaleLowerCase().includes(search.value.trim().toLocaleLowerCase()));return props.modelValue&&!options.value.some(o=>o.value===String(props.modelValue))?[{value:String(props.modelValue),label:props.field==='mainBatchId'&&boundOption.value?.value===String(props.modelValue)?boundOption.value.label:`已绑定记录 ${props.modelValue}`,disabled:props.field==='mainBatchId'},...found]:found})
 onBeforeUnmount(()=>{clearTimeout(searchTimer);++sequence})
-watch([()=>props.field,contextKey],()=>void load(),{immediate:true})
+watch([()=>props.field,contextKey,()=>props.field==='mainBatchId'?props.modelValue:undefined],()=>void load(),{immediate:true})
 </script>
 <template><div class="incoming-reference"><a-select :value="modelValue?String(modelValue):undefined" :aria-label="inputLabel??label(field)" :placeholder="`输入编号或名称搜索${inputLabel??label(field)}`" :disabled="disabled" :loading="loading" show-search allow-clear :filter-option="false" :options="choices" :default-active-first-option="false" :not-found-content="loading?'正在搜索…':error?'搜索失败，请重新输入':'没有匹配记录'" @search="searchRecords" @change="selected" @popup-scroll="nextPage"/><p v-if="error" role="alert" class="error">{{error}}</p></div></template>
 <style scoped>.incoming-reference{min-width:0;flex:1;width:100%}.incoming-reference :deep(.ant-select){width:100%}.error{font-size:12px;color:#b42318;margin:4px 0}</style>

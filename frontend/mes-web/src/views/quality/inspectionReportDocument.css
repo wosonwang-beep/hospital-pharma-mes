@@ -1,0 +1,41 @@
+.mes-report-shell{display:flex;flex-direction:column;gap:16px}
+.mes-report-toolbar{max-width:960px;width:100%;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.mes-report-toolbar-links{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:13px;color:#596778}
+.mes-report-toolbar-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-left:auto}
+.mes-report-document{box-sizing:border-box;width:100%;max-width:960px;margin:0 auto;padding:32px 48px;background:#fff;border:1px solid #dce2e9;border-radius:8px;color:#1f2937;font:14px/1.65 'Microsoft YaHei','Segoe UI',sans-serif}
+.mes-report-heading{text-align:center;margin-bottom:20px}
+.mes-report-heading h2{font-size:22px !important;line-height:1.4 !important;letter-spacing:2px;font-weight:600;margin:0 0 8px !important;color:#1f2937}
+.mes-report-heading p{font-size:16px;font-weight:600;margin:0;color:#1f2937}
+.mes-report-number{margin:0 0 8px;font-size:13px;color:#1f2937}
+.mes-report-identity,.mes-report-results{border-collapse:collapse;width:100%;table-layout:fixed}
+.mes-report-identity th,.mes-report-identity td,.mes-report-results th,.mes-report-results td{white-space:normal !important;overflow-wrap:anywhere;word-break:break-word;text-align:left;vertical-align:top}
+.mes-report-identity th,.mes-report-identity td{padding:8px 12px;border:1px solid #9199a3;font-size:14px;line-height:1.6}
+.mes-report-identity th{width:16%;font-weight:500;background:#fafbfc;color:#1f2937}
+.mes-report-identity td{width:34%;color:#1f2937}
+.mes-report-identity td :deep(.ant-btn-link){height:auto;min-height:0;padding:0;line-height:1.6;font-size:14px;white-space:normal;text-align:left}
+.mes-report-results{margin-top:24px}
+.mes-report-col-item{width:21%}
+.mes-report-col-standard{width:42%}
+.mes-report-col-result{width:37%}
+.mes-report-results thead th{font-weight:600;padding:8px 12px;border-bottom:1px solid #9199a3;color:#1f2937;background:transparent}
+.mes-report-results tbody th,.mes-report-results tbody td{padding:8px 12px;font-weight:400;color:#1f2937}
+.mes-report-results .mes-report-group-heading th{font-weight:600;padding:16px 8px 4px;color:#1f2937}
+.mes-report-results tbody+tbody .mes-report-group-heading th{border-top:1px solid #e8edf3}
+.mes-report-empty{text-align:center;color:#596778;padding:24px 12px !important}
+.mes-report-item-conclusion{display:inline-block;margin-left:8px;font-size:12px;font-weight:600}
+.mes-report-item-conclusion.is-fail{color:#c72b30}
+.mes-report-footer{margin-top:32px}
+.mes-report-conclusion{padding-bottom:16px;border-bottom:1px solid #9199a3;margin:0;line-height:1.7}
+.mes-report-conclusion.is-pass strong,.mes-report-conclusion.is-pass .mes-report-verdict{color:#1d6f42}
+.mes-report-conclusion.is-fail strong,.mes-report-conclusion.is-fail .mes-report-verdict{color:#c72b30}
+.mes-report-disclaimer{margin:8px 0 0;font-size:12px;color:#596778}
+.mes-report-signers{display:flex;justify-content:space-evenly;gap:24px;margin-top:24px;flex-wrap:wrap}
+.mes-report-signer-value{display:inline-block;min-width:100px;min-height:1em}
+.mes-report-document.paper-preview{max-width:794px;min-height:1123px;padding:48px 56px;border-radius:0;font-family:'SimSun','Songti SC',serif;box-shadow:0 2px 12px rgba(15,23,42,0.08)}
+.mes-report-document.paper-preview .mes-report-footer{margin-top:64px}
+@media print{
+ .mes-report-toolbar{display:none}
+ .mes-report-document{border:0;border-radius:0;max-width:none;padding:0;box-shadow:none}
+ .mes-report-results tr{break-inside:avoid}
+ .mes-report-footer{break-inside:avoid}
+}

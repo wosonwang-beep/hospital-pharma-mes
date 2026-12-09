@@ -8,9 +8,9 @@ import java.nio.file.Path;
 /** Existing business-payload naming gate; persistent seed entrypoints only.
  * This is not an acceptance-test skip or an authorization/qualification bypass.
  */
-final class BusinessSeedPayloadGuard {
+public final class BusinessSeedPayloadGuard {
     private BusinessSeedPayloadGuard() { }
-    static void check(Object businessValues) {
+    public static void check(Object businessValues) {
         Path payload = null;
         try {
             Path root = Path.of(System.getProperty("user.dir")).toAbsolutePath();

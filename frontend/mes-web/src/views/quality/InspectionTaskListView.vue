@@ -22,7 +22,7 @@ async function loadPage(query:InspectionQuery){
 }
 function open(row:InspectionRow,action:string){
  if(!permits(row,action))return
- void router.push({path:`/quality/inspection-tasks/${encodeURIComponent(row.id)}${action==='execute'?'/execute':''}`,query:{...route.query}})
+ void router.push({path:`/quality/inspection-tasks/${encodeURIComponent(row.id)}${action==='execute'?'/execute':''}`,query:{...route.query,...(action==='review'?{action:'review'}:{})}})
 }
 onBeforeUnmount(()=>{++generation})
 </script>

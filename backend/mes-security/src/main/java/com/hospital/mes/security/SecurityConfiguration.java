@@ -107,7 +107,7 @@ public class SecurityConfiguration {
                 .requestMatchers(HttpMethod.GET, "/api/v1/quality/finished-inspection-reports").hasAuthority("qms:finished-report:view")
                 .requestMatchers(HttpMethod.GET, "/api/v1/quality/finished-inspection-reports/{id}").hasAuthority("qms:finished-report:view")
                 .requestMatchers(HttpMethod.POST, "/api/v1/quality/finished-inspection-reports/{id}/approve").hasAuthority("qms:finished-report:approve")
-                .requestMatchers(HttpMethod.GET, "/api/v1/finished-material-lots/{id}/chain").hasAuthority("wms:inventory:view")
+                .requestMatchers(HttpMethod.GET, "/api/v1/finished-material-lots/{id}/chain", "/api/v1/finished-batches/{id}/chain").hasAuthority("wms:inventory:view")
                 .requestMatchers(HttpMethod.GET, "/api/v1/finished-inbound-requests").hasAuthority("wms:finished-inbound:view")
                 .requestMatchers(HttpMethod.GET, "/api/v1/finished-inbound-requests/{id}").hasAuthority("wms:finished-inbound:view")
                 .requestMatchers(HttpMethod.POST, "/api/v1/finished-inbound-requests").hasAuthority("wms:finished-inbound:create")
@@ -283,6 +283,10 @@ public class SecurityConfiguration {
                 .requestMatchers(HttpMethod.POST, "/api/v1/deviations/{id}/investigate").hasAuthority("qms:deviation:investigate")
                 .requestMatchers(HttpMethod.POST, "/api/v1/deviations/{id}/decide").hasAuthority("qms:deviation:decide")
                 .requestMatchers(HttpMethod.POST, "/api/v1/deviations/{id}/close").hasAuthority("qms:deviation:close")
+                .requestMatchers(HttpMethod.GET, "/api/v1/deviations/{id}/capas").hasAuthority("qms:capa:view")
+                .requestMatchers(HttpMethod.POST, "/api/v1/deviations/{id}/capas").hasAuthority("qms:capa:create")
+                .requestMatchers(HttpMethod.POST, "/api/v1/capas/{id}/start", "/api/v1/capas/{id}/complete").hasAuthority("qms:capa:update")
+                .requestMatchers(HttpMethod.POST, "/api/v1/capas/{id}/verify").hasAuthority("qms:capa:verify")
                 .requestMatchers(HttpMethod.GET, "/api/v1/quality/signature-evidence/{signatureId}").hasAuthority("trace:view")
                 .requestMatchers(HttpMethod.GET, "/api/v1/execution-units/{id}").hasAuthority("mes:execution:view")
                 .requestMatchers(HttpMethod.GET, "/api/v1/execution-units/{id}/material-charges").hasAuthority("mes:charge:view")
@@ -316,7 +320,13 @@ public class SecurityConfiguration {
                 .requestMatchers(HttpMethod.POST, "/api/v1/main-batches/{id}/sub-batches").hasAuthority("production:subbatch:create")
                 .requestMatchers(HttpMethod.POST, "/api/v1/main-batches/{id}/submit-qa").hasAuthority("qa:batch-review")
                 .requestMatchers(HttpMethod.GET, "/api/v1/main-batches/{id}/material-balance").hasAuthority("balance:view")
-                .requestMatchers(HttpMethod.POST, "/api/v1/main-batches/{id}/material-balance/recalculate").hasAuthority("balance:view")
+                .requestMatchers(HttpMethod.POST, "/api/v1/main-batches/{id}/material-balance/recalculate")
+                    .access(AuthorizationManagers.allOf(
+                        AuthorityAuthorizationManager.hasAuthority("balance:view"),
+                        AuthorizationManagers.anyOf(
+                            AuthorityAuthorizationManager.hasAuthority("mes:quantity:record"),
+                            AuthorityAuthorizationManager.hasAuthority("balance:investigate"),
+                            AuthorityAuthorizationManager.hasAuthority("balance:approve"))))
                 .requestMatchers(HttpMethod.GET, "/api/v1/main-batches/{id}/quantity-events").hasAuthority("balance:view")
                 .requestMatchers(HttpMethod.POST, "/api/v1/main-batches/{id}/quantity-events").hasAuthority("mes:quantity:record")
                 .requestMatchers(HttpMethod.POST, "/api/v1/quantity-events/{id}/reverse").hasAuthority("mes:quantity:reverse")

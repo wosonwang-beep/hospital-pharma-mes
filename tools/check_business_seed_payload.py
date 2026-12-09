@@ -13,6 +13,22 @@ from pathlib import Path
 from typing import Any
 
 BANNED = re.compile(r"demo|(?:^|[^a-z])test(?:[^a-z]|$)|测试|演示|模拟|模似|某某|占位|xxx", re.IGNORECASE)
+GENERIC_PLACEHOLDERS = frozenset({
+    "incoming salt", "incoming kg", "incoming source", "production integration",
+    "it_race scale", "exclusive occupancy fixture", "incoming rollback actor",
+})
+# Recognizable UUID forms only; shorter arbitrary codes require semantic review.
+UUID_BUSINESS_VALUE = re.compile(
+    r"(?:[a-z][a-z0-9_]*[-:])?(?:[0-9a-f]{32}|[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})",
+    re.IGNORECASE,
+)
+
+
+def business_display_field(field: str) -> bool:
+    normalized = field.replace("_", "").casefold()
+    return normalized in {"lot", "batch", "specification"} or normalized.endswith(
+        ("name", "names", "code", "codes", "no", "number", "numbers")
+    )
 # These are executable API identifiers, not business labels. Their display names
 # and every other business field remain subject to the check.
 PROTOCOL_FIELDS = frozenset({"permissionCode", "permissionCodes", "requiredPermissions", "routePath", "allowedActions"})
@@ -26,8 +42,12 @@ def violations(value: Any, location: str = "$", field: str = "") -> list[dict[st
     if isinstance(value, list):
         return [issue for index, child in enumerate(value)
                 for issue in violations(child, f"{location}[{index}]", field)]
-    if isinstance(value, str) and BANNED.search(unicodedata.normalize("NFKC", value)):
-        return [{"field": location, "value": value}]
+    if isinstance(value, str):
+        normalized = unicodedata.normalize("NFKC", value).strip()
+        if (BANNED.search(normalized)
+                or " ".join(normalized.casefold().split()) in GENERIC_PLACEHOLDERS
+                or (business_display_field(field) and UUID_BUSINESS_VALUE.fullmatch(normalized))):
+            return [{"field": location, "value": value}]
     return []
 
 def self_test() -> None:

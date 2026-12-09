@@ -9,7 +9,7 @@ public interface InspectionTaskListMapper {
  String NAME="NULLIF(JSON_UNQUOTE(JSON_EXTRACT(l.material_snapshot_json, '$.materialName')), '') COLLATE utf8mb4_unicode_ci";
  String FROM=" FROM qms_inspection_task t LEFT JOIN qms_sample s ON s.id=t.sample_id AND s.org_id=t.org_id"
   +" LEFT JOIN qms_inspection_request r ON r.id=t.inspection_request_id AND r.org_id=t.org_id"
-  +" LEFT JOIN md_material_lot l ON l.id=s.material_lot_id AND l.org_id=t.org_id AND l.id=r.material_lot_id"
+  +" LEFT JOIN md_material_lot l ON l.id=r.material_lot_id AND l.org_id=t.org_id"
   +" LEFT JOIN sys_user u ON u.id=t.assigned_to ";
  String FILTER="<where>t.org_id=#{org}"
   +"<if test=\"filters.status != null and filters.status != ''\"> AND t.status=#{filters.status}</if>"

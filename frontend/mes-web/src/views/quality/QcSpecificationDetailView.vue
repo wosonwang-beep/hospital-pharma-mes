@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import {computed,nextTick,reactive,ref,watch} from 'vue'
+import {computed,nextTick,onBeforeUnmount,reactive,ref,watch} from 'vue'
 import {useRoute,useRouter,onBeforeRouteLeave} from 'vue-router'
 import axios from 'axios'
 import {errorMessage} from '../../api/http'
 import {qcApi,qcBasisLabel,qcCommandHeaders,qcCreatePayload,qcItemPayload,qcStatuses,type QcDetail,type QcItem,type QcScope,type QcSubjectType} from '../../api/qcSpecifications'
 import {useAuthStore} from '../../stores/auth'
 import DictionarySelect from '../../components/DictionarySelect.vue'
+import ReadReference from '../master/ReadReference.vue'
 import QcScopePicker from './QcScopePicker.vue'
 import QcSpecificationItems from './QcSpecificationItems.vue'
 const route=useRoute(),router=useRouter(),auth=useAuthStore()
@@ -16,8 +17,8 @@ const detail=ref<QcDetail|null>(null),busy=ref(false),error=ref(''),conflictStat
 const form=reactive({specificationCode:'',specificationName:'',basisType:null as string|null,basisReference:'',effectiveDate:'',remark:'',status:'ACTIVE' as 'ACTIVE'|'INACTIVE',materialIds:[] as string[],productIds:[] as string[],reason:''})
 const items=ref<QcItem[]>([]),requests=qcCommandHeaders()
 const revisionLabels:Record<string,string>={CREATE:'新增',UPDATE:'修改',DELETE:'删除'}
-const revisionColumns=[{title:'操作',dataIndex:'revisionType',key:'type',width:110},{title:'维护原因',dataIndex:'revisionReason',key:'reason'},{title:'维护时间',dataIndex:'revisedAt',key:'time',width:220}]
-function revisedAt(value:string){if(!value)return '—';const date=new Date(value);return Number.isNaN(date.getTime())?value:date.toLocaleString('zh-CN',{hour12:false})}
+const revisionColumns=[{title:'操作',dataIndex:'revisionType',key:'type',width:110},{title:'维护人',dataIndex:'revisedBy',key:'by',width:120},{title:'维护原因',dataIndex:'revisionReason',key:'reason'},{title:'维护时间',dataIndex:'revisedAt',key:'time',width:220}]
+function revisedAt(value:string){if(!value)return '—';const date=new Date(value);return Number.isNaN(date.getTime())?value:new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(date)}
 const original=ref('')
 const dirty=computed(()=>JSON.stringify(snapshot())!==original.value)
 const seededMaterials=computed(()=>scopesOf('MATERIAL').map(s=>({id:s.subjectId,name:s.subjectName??`#${s.subjectId}`,code:s.subjectCode??''})))
@@ -46,7 +47,10 @@ function localIssue():{message:string;block:Block}|null{
   try{qcItemPayload(items.value)}catch(e){return {message:e instanceof Error?e.message:'检验项目不完整',block:'items'}}
   return null
 }
-async function load(){error.value='';conflictState.value=false;if(create.value){original.value=JSON.stringify(snapshot());loaded.value='create';return}busy.value=true;try{detail.value=await qcApi.detail(String(route.params.id));fill(detail.value);loaded.value=detail.value.id}catch(e){failure(e)}finally{busy.value=false}}
+let loadSeq=0
+onBeforeUnmount(()=>{++loadSeq})
+function resetForm(){detail.value=null;form.specificationCode='';form.specificationName='';form.basisType=null;form.basisReference='';form.effectiveDate='';form.remark='';form.status='ACTIVE';form.materialIds=[];form.productIds=[];form.reason='';items.value=[];original.value=JSON.stringify(snapshot())}
+async function load(){const seq=++loadSeq;error.value='';conflictState.value=false;if(create.value){resetForm();loaded.value='create';return}busy.value=true;try{const row=await qcApi.detail(String(route.params.id));if(seq!==loadSeq)return;detail.value=row;fill(row);loaded.value=row.id}catch(e){if(seq===loadSeq)failure(e)}finally{if(seq===loadSeq)busy.value=false}}
 /** 保存入口：先本地校验，编辑态再要求填写变更原因。 */
 function save(){if(!editable.value)return;error.value='';conflictState.value=false;const issue=localIssue();if(issue){error.value=issue.message;pointTo(issue.block);return}if(create.value){void submit();return}if(!dirty.value){error.value='没有需要保存的修改';return}confirmOpen.value=true}
 async function submit(){error.value='';if(!create.value&&!form.reason.trim()){error.value='请填写维护原因';return}confirmOpen.value=false;conflictState.value=false;busy.value=true;try{const reason=form.reason.trim()||'新增标准';if(create.value){const body=qcCreatePayload({...form,basisType:form.basisType??'',effectiveDate:form.effectiveDate,items:items.value,reason});const created=await qcApi.create(body,requests.forRequest('/quality/specifications',body));requests.complete();original.value=JSON.stringify(snapshot());await router.replace(`/quality/specifications/${created.id}`);return}
@@ -55,9 +59,9 @@ async function submit(){error.value='';if(!create.value&&!form.reason.trim()){er
  const scopeChanged=JSON.stringify([...form.materialIds].sort())!==JSON.stringify(scopesOf('MATERIAL').map(s=>s.subjectId).sort())||JSON.stringify([...form.productIds].sort())!==JSON.stringify(scopesOf('PRODUCT').map(s=>s.subjectId).sort())
  const itemsChanged=JSON.stringify(snapshot().items)!==JSON.stringify(snapshotOf(current.items))
  if(!headerChanged&&!scopeChanged&&!itemsChanged){error.value='没有需要保存的修改';return}
- if(headerChanged){const url=`/quality/specifications/${current.id}`;const body={recordVersion:token,specificationCode:form.specificationCode.trim(),specificationName:form.specificationName.trim(),basisType:form.basisType,basisReference:form.basisReference.trim(),effectiveDate:form.effectiveDate||null,remark:form.remark.trim()||null,status:form.status,reason};latest=await qcApi.edit(current.id,body,requests.forRequest(url,body,token))}
- if(scopeChanged){const url=`/quality/specifications/${current.id}/scope`;const body={recordVersion:latest.versionNo,materialIds:form.materialIds,productIds:form.productIds,reason};latest=await qcApi.replaceScope(current.id,body,requests.forRequest(url,body,latest.versionNo))}
- if(itemsChanged){const url=`/quality/specifications/${current.id}/items`;const body={recordVersion:latest.versionNo,items:qcItemPayload(items.value),reason};latest=await qcApi.replaceItems(current.id,body,requests.forRequest(url,body,latest.versionNo))}
+ if(headerChanged){const url=`/quality/specifications/${current.id}`;const body={recordVersion:token,specificationCode:form.specificationCode.trim(),specificationName:form.specificationName.trim(),basisType:form.basisType,basisReference:form.basisReference.trim(),effectiveDate:form.effectiveDate||null,remark:form.remark.trim()||null,status:form.status,reason};latest=await qcApi.edit(current.id,body,requests.forRequest(url,body,token));detail.value=latest}
+ if(scopeChanged){const url=`/quality/specifications/${current.id}/scope`;const body={recordVersion:latest.versionNo,materialIds:form.materialIds,productIds:form.productIds,reason};latest=await qcApi.replaceScope(current.id,body,requests.forRequest(url,body,latest.versionNo));detail.value=latest}
+ if(itemsChanged){const url=`/quality/specifications/${current.id}/items`;const body={recordVersion:latest.versionNo,items:qcItemPayload(items.value),reason};latest=await qcApi.replaceItems(current.id,body,requests.forRequest(url,body,latest.versionNo));detail.value=latest}
  requests.complete();detail.value=latest;fill(latest);form.reason=''}catch(e){failure(e)}finally{busy.value=false}}
 async function removeStandard(){
  if(!auth.can('qms:specification:delete')||create.value||!detail.value)return
@@ -81,14 +85,13 @@ watch(()=>route.fullPath,load,{immediate:true})
 <main data-ui-template="T2" class="admin-page master-page qc-editor">
   <header class="admin-page-header">
     <div>
-      <a-button type="link" @click="router.push('/quality/specifications')">← 返回标准列表</a-button>
       <h1>{{create?'新增QC质量标准':(detail?.specificationName??'QC质量标准')}}</h1>
-      <p v-if="detail">{{detail.specificationCode}} · {{qcBasisLabel(detail.basisType)}} · {{qcStatuses[detail.status]??detail.status}}</p>
     </div>
     <a-space>
       <span v-if="dirty" class="qc-dirty"><i class="qc-dot"/>有未保存的修改</span>
-      <a-button v-if="!create&&auth.can('qms:specification:delete')" danger :disabled="busy||dirty" :title="dirty?'请先保存或放弃未保存的修改':undefined" @click="error='';removeReason='';removeOpen=true">删除标准</a-button>
       <a-button type="primary" :loading="busy" :disabled="busy||!editable" @click="save">保存标准</a-button>
+      <a-button :disabled="busy" @click="router.push({path:'/quality/specifications',query:route.query})">取消</a-button>
+      <a-button v-if="!create&&auth.can('qms:specification:delete')" danger :disabled="busy||dirty" :title="dirty?'请先保存或放弃未保存的修改':undefined" @click="error='';removeReason='';removeOpen=true">删除标准</a-button>
     </a-space>
   </header>
   <a-alert v-if="error" type="error" :message="error" show-icon/>
@@ -123,17 +126,18 @@ watch(()=>route.fullPath,load,{immediate:true})
   <QcSpecificationItems class="qc-block-items" v-model="items" :disabled="busy||!editable"/>
   <a-card v-if="!create&&detail" title="维护记录" class="form-section qc-revision-card">
     <a-table :columns="revisionColumns" :data-source="detail.revisions" :pagination="false" row-key="revisionNo" size="small" :scroll="{x:680}">
-      <template #bodyCell="{column,record}"><span v-if="column.key==='type'">{{revisionLabels[record.revisionType]??record.revisionType}}</span><span v-else-if="column.key==='time'">{{revisedAt(record.revisedAt)}}</span><span v-else-if="column.key==='reason'">{{record.revisionReason}}</span></template>
+      <template #bodyCell="{column,record}"><span v-if="column.key==='type'">{{revisionLabels[record.revisionType]??record.revisionType}}</span><ReadReference v-else-if="column.key==='by'&&record.revisedBy" field="userId" :value="record.revisedBy" fallback="暂无可读人员名称"/><span v-else-if="column.key==='by'">—</span><span v-else-if="column.key==='time'">{{revisedAt(record.revisedAt)}}</span><span v-else-if="column.key==='reason'">{{record.revisionReason}}</span></template>
     </a-table>
   </a-card>
 
-  <a-modal :open="confirmOpen" title="确认保存标准" ok-text="确认保存" :confirm-loading="busy" :mask-closable="false" @ok="submit" @cancel="confirmOpen=false">
+  <a-modal :open="confirmOpen" title="确认保存标准" :mask-closable="false" @cancel="confirmOpen=false">
     <p class="qc-confirm-tip">保存后本次改动会记入维护记录，请说明变更原因。</p>
-    <label class="master-form"><span class="form-field-label">维护原因</span><textarea v-model="form.reason" class="master-native-input" aria-label="维护原因" maxlength="500" placeholder="如：按2025年版药典修订含量测定限度"/></label>
+    <div class="master-form"><label class="form-full-row"><span class="form-field-label">维护原因</span><textarea v-model="form.reason" class="master-native-input" aria-label="维护原因" maxlength="500" placeholder="如：按2025年版药典修订含量测定限度"/></label></div>
+    <template #footer><a-button type="primary" :loading="busy" @click="submit">确认保存</a-button><a-button :disabled="busy" @click="confirmOpen=false">取消</a-button></template>
   </a-modal>
   <a-modal :open="removeOpen" title="确认删除QC质量标准" :mask-closable="false" @cancel="removeOpen=false">
     <p class="qc-confirm-tip">删除后该标准不能再被新增业务单据选择；已冻结的业务记录保持原快照，维护记录继续保留。</p>
-    <label class="master-form"><span class="form-field-label">删除原因</span><textarea v-model="removeReason" class="master-native-input" aria-label="删除原因" maxlength="500" placeholder="填写删除该标准的业务原因"/></label>
+    <div class="master-form"><label class="form-full-row"><span class="form-field-label">删除原因</span><textarea v-model="removeReason" class="master-native-input" aria-label="删除原因" maxlength="500" placeholder="填写删除该标准的业务原因"/></label></div>
     <a-alert v-if="error" type="error" :message="error" show-icon/>
     <template #footer><a-button type="primary" danger :loading="busy" :disabled="!removeReason.trim()" @click="removeStandard">确认删除</a-button><a-button :disabled="busy" @click="removeOpen=false">取消</a-button></template>
   </a-modal>

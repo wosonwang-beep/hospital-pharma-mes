@@ -8,7 +8,7 @@ describe('approved shared global navigation', () => {
     expect(new Set(items.map(item => item.key)).size).toBe(items.length)
     expect(new Set(items.map(item => item.path)).size).toBe(items.length)
     expect(items.some(item => item.key === 'execution-execution')).toBe(false)
-    expect(navigationConfiguration.find(group=>group.key==='production')?.items.map(item=>item.title)).toEqual(['生产处方','生产订单','生产批','生产执行','批记录目录模板','工序表单模板','批记录实例','物料平衡'])
+    expect(navigationConfiguration.find(group=>group.key==='production')?.items.map(item=>item.title)).toEqual(['生产处方','生产订单','生产指令','生产执行','批记录目录模板','工序表单模板','批记录实例','物料平衡'])
     expect(navigationConfiguration.find(group=>group.key==='finished')?.items.map(item=>item.title)).toEqual(['成品入库申请','成品生产入库（待检）','成品请验','成品取样','成品检验','QA批审核','成品放行','成品库存','成品发货出库'])
     expect(navigationConfiguration.find(group => group.key === 'master')?.items.map(item => item.title)).toEqual(['物料主数据', '供应商', '组织', '单位', '单位换算', '设备', '人员资格', '产品管理', '生产工艺'])
     expect(navigationConfiguration.find(group => group.key === 'wms')?.items.map(item => item.title)).toEqual(['原辅料收货记录', '库存管理', '领料申请', '出库管理', '退料管理'])

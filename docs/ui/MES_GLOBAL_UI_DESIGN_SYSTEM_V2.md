@@ -115,6 +115,8 @@ Use text + icon/tag; never rely on color alone.
 
 ## 11. Responsive behavior
 
+Current validation scope, user-approved2026-12-04: [desktop-only MES](../development/decisions/MES_DESKTOP_ONLY_SCOPE_20261204_APPROVED.md). Desktop1440/1280 are the current default; mobile/tablet-specific wording below is retained historical design guidance and does not require mobile implementation or testing. Desktop readability, controlled scrolling and keyboard operation remain required.
+
 - Desktop is the primary operational target.
 - Tablet/mobile must remain usable for review and lightweight operations.
 - At <=900 px, multi-column forms/work areas may collapse to one column.

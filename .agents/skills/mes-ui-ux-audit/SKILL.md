@@ -5,6 +5,14 @@ description: Execute a complete, evidence-backed UI/UX audit for Hospital Pharma
 
 # MES UI/UX Complete Audit
 
+## Current local backend port — 2026-12-04
+
+User selected backend8086. Current formal acceptance is frontend5173 → MES backend8086, per `docs/development/decisions/MES_BACKEND_PORT_8086_20261204_APPROVED.md`. Older8080 wording below is superseded only for current local runs; historical evidence stays unchanged. No migration or business permission is added.
+
+## Current desktop-only MES scope — 2026-12-04
+
+The user states MES has no mobile client. Follow `docs/development/decisions/MES_DESKTOP_ONLY_SCOPE_20261204_APPROVED.md`: new audits default to desktop1440/1280 and use approval-bound `MES_DESKTOP_ONLY` manifests. This supersedes the older four-viewport/mobile requirements below for new MES work. Do not run375/phone44px or default900 probes. Preserve old manifests/results; desktop dimensions, knowledge queries, roles, keyboard, recovery, evidence and G5 gates remain. Mobile-only findings are out of current scope, not retrospectively fixed or passed.
+
 Use this skill to prevent a functional or geometry-only check from being reported as a product-experience PASS. It supplements the repository DESIGN, VISUAL, and ACCEPTANCE gates; it does not replace human approval or frozen MES contracts.
 
 ## Full-dimension B端 UI & UX review — mandatory user instruction 2026-10-12

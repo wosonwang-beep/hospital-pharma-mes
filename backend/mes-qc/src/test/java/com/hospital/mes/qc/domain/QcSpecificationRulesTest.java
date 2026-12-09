@@ -15,5 +15,16 @@ class QcSpecificationRulesTest {
  }
  @Test void strictLockAndSubjectIdentityIds(){assertThat(QcSpecificationRules.expected("\"2\"",2L)).isEqualTo(2);assertThatThrownBy(()->QcSpecificationRules.expected("2",2L)).hasMessageContaining("quoted");assertThatThrownBy(()->QcSpecificationRules.expected("\"2\"",1L)).hasMessageContaining("match");assertThat(QcSpecificationRules.ids(List.of("3","1","3"),"Materials",500)).containsExactly(3L,1L);assertThatThrownBy(()->QcSpecificationRules.ids(List.of("0"),"Materials",500)).hasMessageContaining("Positive decimal");}
  @Test void unknownAndReadOnlyFieldsAreRejectedWithPermissiveGlobalMapper() throws Exception {var mapper=new com.fasterxml.jackson.databind.ObjectMapper().disable(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);assertThatThrownBy(()->mapper.readValue("{\"specificationCode\":\"A\",\"versionNoBusiness\":3}",QcCommands.Create.class)).hasMessageContaining("Unknown field");assertThatThrownBy(()->mapper.readValue("{\"itemCode\":\"A\",\"specificationItemId\":\"7\"}",QcCommands.Item.class)).hasMessageContaining("Unknown field");assertThatThrownBy(()->mapper.readValue("{\"recordVersion\":1,\"reason\":\"r\",\"approvalSignatureId\":\"9\"}",QcCommands.Remove.class)).hasMessageContaining("Unknown field");}
+ @Test void optionalItemGroupValidatesLengthAndDeserializesCleanly() throws Exception {
+  var mapper=new com.fasterxml.jackson.databind.ObjectMapper().disable(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+  var grouped=mapper.readValue("{\"itemCode\":\"A\",\"itemName\":\"性状描述\",\"required\":true,\"resultType\":\"TEXT\",\"textAcceptanceCriteria\":\"白色结晶\",\"methodCode\":\"M1\",\"methodVersion\":\"1\",\"itemGroup\":\"性状\"}",QcCommands.Item.class);
+  assertThat(grouped.itemGroup()).isEqualTo("性状");
+  QcSpecificationRules.validateItems(List.of(grouped));
+  var legacy=mapper.readValue("{\"itemCode\":\"B\",\"itemName\":\"含量\",\"required\":true,\"resultType\":\"NUMERIC\",\"lowerLimit\":\"95\",\"upperLimit\":\"105\",\"unitId\":\"9\",\"methodCode\":\"M2\",\"methodVersion\":\"1\"}",QcCommands.Item.class);
+  assertThat(legacy.itemGroup()).isNull();
+  QcSpecificationRules.validateItems(List.of(legacy));
+  var tooLong=new QcCommands.Item("C","超长分组",true,"TEXT",null,null,null,"合格","M3","1","分".repeat(51));
+  assertThatThrownBy(()->QcSpecificationRules.validateItems(List.of(tooLong))).hasMessageContaining("50");
+ }
  private QcCommands.Item item(String type,String lo,String hi,String unit,String text){return new QcCommands.Item("ASSAY","Assay",true,type,lo,hi,unit,text,"M1","1");}
 }

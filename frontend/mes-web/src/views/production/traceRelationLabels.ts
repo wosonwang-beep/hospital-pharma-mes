@@ -22,7 +22,7 @@ const relations:Record<string,string>={
  SHIPPED_FROM:'从成品库存发货',
  AUTHORIZED_BY:'发货基于放行决定',
  SHIPMENT_DEBIT_FACT:'形成发货扣减流水',
- EXECUTES:'执行生产批任务',
+ EXECUTES:'执行生产指令任务',
  HAS_OPERATION:'包含生产工序',
  ACTUAL_CHARGE:'记录实际投料',
  CONSUMED_FROM:'投料消耗原料批',

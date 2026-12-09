@@ -7,7 +7,7 @@ const props=defineProps<{receiptId:string;versionNo:number}>(),emit=defineEmits<
 interface Metadata{id:string;fileName:string;mediaType:string;byteLength:number;sha256:string;uploadedBy:string;uploadedAt:string;recordVersion:number;retentionStatus:string}
 interface Link{id:string;purpose:string;reason:string;attachment:Metadata}
 const auth=useAuthStore(),request=useControlledRequest(),{busy,error,conflict}=request
-const rows=ref<Link[]>([]),file=ref<File|null>(null),uploaded=ref<Metadata|null>(null),purpose=ref('COA'),reason=ref('')
+const rows=ref<Link[]>([]),file=ref<File|null>(null),fileInput=ref<HTMLInputElement|null>(null),uploaded=ref<Metadata|null>(null),purpose=ref('COA'),reason=ref('')
 let uploadKey=idempotencyKey()
 const canLink=computed(()=>auth.can('wms:receipt:update')&&auth.can('attachment:upload'))
 const labels:Record<string,string>={COA:'COA',DELIVERY_DOCUMENT:'送货资料',OTHER:'其他资料'}
@@ -28,9 +28,9 @@ watch(()=>props.versionNo,()=>request.clear())
  <a-alert v-if="conflict" message="收货记录已变化，已上传文件和关联输入已保留。请重新加载收货记录后重试关联。" type="warning"><template #action><a-button @click="emit('reload')">重新加载</a-button></template></a-alert>
  <div class="attachment-table"><table><thead><tr><th>文件名</th><th>用途</th><th>大小</th><th>上传人</th><th>上传时间</th><th>SHA256</th><th>操作</th></tr></thead><tbody><tr v-for="row in rows" :key="row.id"><td>{{row.attachment.fileName}}</td><td>{{labels[row.purpose]}}</td><td>{{row.attachment.byteLength}} B</td><td>{{row.attachment.uploadedBy}}</td><td>{{row.attachment.uploadedAt}}</td><td class="hash">{{row.attachment.sha256}}</td><td><a-button type="link" @click="download(row)">下载</a-button></td></tr><tr v-if="!rows.length"><td colspan="7">尚无随货资料</td></tr></tbody></table></div>
  <form v-if="canLink" @submit.prevent="save"><div class="master-form">
- <label><span class="form-field-label">随货文件</span><input type="file" aria-label="随货文件" :disabled="busy||!!uploaded" @change="select"/></label>
+ <label><span class="form-field-label">随货文件</span><span class="file-picker"><input ref="fileInput" type="file" class="sr-only" aria-label="随货文件" :disabled="busy||!!uploaded" @change="select"/><a-button size="small" :disabled="busy||!!uploaded" @click="fileInput?.click()">选择文件</a-button><span class="file-name" :title="file?.name||''">{{file?.name||'未选择文件'}}</span></span></label>
  <label><span class="form-field-label">资料用途</span><select v-model="purpose" class="master-native-input" aria-label="资料用途" :disabled="busy"><option v-for="(label,key) in labels" :key="key" :value="key">{{label}}</option></select></label>
  <label class="form-full-row"><span class="form-field-label">关联原因</span><textarea v-model="reason" class="master-native-input" aria-label="关联原因" maxlength="1000" :disabled="busy" required/></label>
  </div><p v-if="uploaded">文件 {{uploaded.fileName}} 已上传，待关联。重试将使用该文件。</p><a-button type="primary" html-type="submit" :loading="busy" :disabled="conflict">{{uploaded?'重试关联':'上传并关联'}}</a-button></form>
 </a-card></template>
-<style scoped>.attachment-table{overflow-x:auto;margin-bottom:16px}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 12px;border-bottom:1px solid #e8e8e8;white-space:nowrap}.hash{max-width:240px;overflow-wrap:anywhere;white-space:normal;font-family:monospace}</style>
+<style scoped>.attachment-table{overflow-x:auto;margin-bottom:16px}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 12px;border-bottom:1px solid #e8e8e8;white-space:nowrap}.hash{max-width:240px;overflow-wrap:anywhere;white-space:normal;font-family:monospace}.file-picker{display:inline-flex;align-items:center;gap:10px;min-width:0}.file-name{font-size:13px;color:#475569;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}</style>

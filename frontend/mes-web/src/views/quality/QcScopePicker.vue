@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed,ref,watch} from 'vue'
+import {computed,onBeforeUnmount,ref,watch} from 'vue'
 import {api,errorMessage,type Page} from '../../api/http'
 import {useAuthStore} from '../../stores/auth'
 
@@ -22,7 +22,9 @@ function collect(list:Record<string,unknown>[]){const p=props.resource==='materi
 let resolving=false
 async function resolve(){if(!canPick.value)return;const missing=props.modelValue.filter(id=>!known.value.some(k=>k.id===id));if(!missing.length||resolving)return;resolving=true;try{for(const id of missing){try{const row=await api<Record<string,unknown>>({url:`/${props.resource}/${id}`});collect([row])}catch{known.value=[...known.value,{id,name:`#${id}`,code:''}]}}}finally{resolving=false}}
 
-let ticket=0
+let ticket=0,searchTimer:number|undefined
+onBeforeUnmount(()=>{++ticket;if(searchTimer!==undefined)window.clearTimeout(searchTimer)})
+function scheduleSearch(){page.value=0;if(searchTimer!==undefined)window.clearTimeout(searchTimer);searchTimer=window.setTimeout(()=>void loadCandidates(),250)}
 async function loadCandidates(){if(!canPick.value)return;busy.value=true;error.value='';const current=++ticket;try{const result=await api<Page<Record<string,unknown>>>({url:`/${props.resource}`,params:{keyword:keyword.value||undefined,page:page.value,size:10}});if(current!==ticket)return;collect(result.items);candidates.value=result.items.map(r=>{const p=props.resource==='materials'?'material':'product';return {id:String(r.id),name:String(r[p+'Name']??''),code:String(r[p+'Code']??'')}});total.value=result.total}catch(e){error.value=errorMessage(e)}finally{if(current===ticket)busy.value=false}}
 
 function openPicker(){if(!canPick.value)return;keyword.value='';page.value=0;checked.value=[...props.modelValue];pickerOpen.value=true;void loadCandidates()}
@@ -44,13 +46,14 @@ watch(()=>props.modelValue,()=>{void resolve()},{immediate:true})
     </template>
     <template #emptyText><span class="qc-scope-empty">尚未添加{{label}}</span></template>
   </a-table>
-  <a-modal :open="pickerOpen" :title="`选择${label}`" :width="760" ok-text="确定" cancel-text="取消" :mask-closable="false" @ok="confirmPick" @cancel="pickerOpen=false">
-    <div class="qc-picker-search"><a-input v-model:value="keyword" :placeholder="`搜索${noun}名称或编码`" allow-clear @press-enter="page=0;loadCandidates()" @change="page=0;loadCandidates()"/><a-button @click="loadCandidates">查询</a-button></div>
+  <a-modal :open="pickerOpen" :title="`选择${label}`" :width="760" :mask-closable="false" @cancel="pickerOpen=false">
+    <div class="qc-picker-search"><a-input v-model:value="keyword" :placeholder="`搜索${noun}名称或编码`" allow-clear @press-enter="page=0;loadCandidates()" @change="scheduleSearch"/><a-button @click="page=0;loadCandidates()">查询</a-button></div>
     <a-alert v-if="error" type="error" :message="error" show-icon/>
     <a-table :columns="pickColumns" :data-source="candidates" :loading="busy" :pagination="false" row-key="id" size="small" :scroll="{x:420}" :row-selection="{selectedRowKeys:checked,onChange:(keys:unknown[])=>checked=keys.map(String)}" :custom-row="(record:Subject)=>({onClick:(event:MouseEvent)=>{if((event.target as HTMLElement).closest('.ant-table-selection-column'))return;const index=checked.indexOf(record.id);checked=index>=0?checked.filter(id=>id!==record.id):[...checked,record.id]}})">
       <template #bodyCell="{column,record}"><span v-if="column.dataIndex==='code'" class="qc-scope-code">{{record.code}}</span><span v-else>{{record.name}}</span></template>
     </a-table>
     <div class="qc-picker-footer"><span>共 {{total}} 条，已选 {{checked.length}} 项</span><a-pagination :current="page+1" :page-size="10" :total="total" :show-size-changer="false" size="small" @change="(value:number)=>{page=value-1;loadCandidates()}"/></div>
+    <template #footer><a-button type="primary" @click="confirmPick">确定</a-button><a-button @click="pickerOpen=false">取消</a-button></template>
   </a-modal>
 </div>
 </template>

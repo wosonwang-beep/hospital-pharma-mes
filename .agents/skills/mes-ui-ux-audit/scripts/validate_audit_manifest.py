@@ -91,9 +91,24 @@ def main() -> int:
     if applicability:
         require(isinstance(applicability, dict), "applicability must be an object", errors)
         if isinstance(applicability, dict):
-            require(applicability.get("mode") == "PC_ONLY", "unknown applicability mode", errors)
+            require(applicability.get("mode") in {"PC_ONLY", "MES_DESKTOP_ONLY"}, "unknown applicability mode", errors)
+            if applicability.get("mode") == "MES_DESKTOP_ONLY":
+                # Explicit global desktop scope; historical manifests retain their original matrix.
+                import hashlib
+                approval = Path(__file__).resolve().parents[4] / "docs/development/decisions/MES_DESKTOP_ONLY_SCOPE_20261204_APPROVED.md"
+                reference = applicability.get("approval")
+                linked = Path(reference) if isinstance(reference, str) and reference.strip() else None
+                if linked is not None and not linked.is_absolute():
+                    linked = manifest_path.parent / linked
+                approved = bool(linked is not None and linked.resolve() == approval.resolve() and approval.is_file())
+                expected_hash = "2b73b60d0902423fc4ceb638edd8f2ce9f726e82b912e152abc385d355e2efaa"
+                approved = approved and hashlib.sha256(approval.read_bytes()).hexdigest() == expected_hash
+                approved = approved and applicability.get("approval_sha256") == expected_hash
+                require(approved, "MES_DESKTOP_ONLY requires the exact approved scope reference and SHA256", errors)
+                if approved:
+                    required_widths = (1440, 1280)
             if applicability.get("mode") == "PC_ONLY":
-                # This is the one approved process-task exception, not a global mobile bypass.
+                # Retain the historical process-task exception unchanged.
                 import hashlib
                 approval = Path(__file__).resolve().parents[4] / "docs/development/decisions/PROCESS_PC_ONLY_SCOPE_20261104_APPROVED.md"
                 reference = applicability.get("approval")

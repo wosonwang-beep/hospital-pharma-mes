@@ -9,7 +9,7 @@ const qaLabels: Record<string, string> = {
   templateVersionId: '模板版本编号', fieldId: '字段编号', fieldKey: '字段编码',
   fieldName: '字段名称', formCode: '表单编码', formName: '表单名称',
   formRevision: '表单记录版本', executionUnitId: '执行单元编号',
-  operationId: '工序编号', mainBatchId: '生产批编号',
+  operationId: '工序编号', mainBatchId: '生产指令编号',
   invalidated: '是否失效', invalidatedBy: '失效操作人',
   invalidatedAt: '失效时间', invalidationReason: '失效原因',
   superseded: '是否被后续修订替代', previousValueId: '前序记录编号',

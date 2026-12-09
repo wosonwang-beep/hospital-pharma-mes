@@ -1,5 +1,9 @@
 # Audit manifest schema
 
+## Current MES desktop scope (2026-12-04)
+
+New MES audits use `required_viewports: [1440,1280]` and `applicability: {"mode":"MES_DESKTOP_ONLY","approval":"<absolute path to docs/development/decisions/MES_DESKTOP_ONLY_SCOPE_20261204_APPROVED.md>","approval_sha256":"2b73b60d0902423fc4ceb638edd8f2ce9f726e82b912e152abc385d355e2efaa"}`. The validator binds this to the exact repository approval file and content hash. No default900/375 or mobile44px coverage is required. Extra desktop window sizes need an explicit current design-lock basis. All other evidence, dimensions, role/recovery, keyboard and blocking-issue requirements remain. Historical manifests and the legacy process exception below retain their recorded requirements; never rewrite them to PASS.
+
 ## Approved process PC scope (2026-11-04)
 
 The default remains `[1440,1280,900,375]`. Only the process workspace (`#/processes`) can use `applicability: {"mode":"PC_ONLY","approval":"<path to PROCESS_PC_ONLY_SCOPE_20261104_APPROVED.md>","approval_sha256":"2dfae1d451bff072d418ad843addc2b14f2794991d10ed50e710b0d327195d0e"}` with `[1440,1280,900]`. Approval paths resolve relative to the manifest and must identify the actual repository decision, whose hash is checked against the approved bytes. A missing, copied, changed or unrelated approval cannot activate the exception. All screenshot, dimension, WCAG, interaction, geometry, adversarial and open CRITICAL/HIGH gates remain unchanged. This does not grant prototype approval or formal acceptance. Authorization: `PROCESS_WORKSPACE_FINAL_GAPS_20261104_APPROVED.md`.

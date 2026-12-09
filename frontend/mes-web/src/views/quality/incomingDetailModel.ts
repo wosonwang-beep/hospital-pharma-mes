@@ -51,6 +51,14 @@ export function detailDisplay(key:string,value:unknown){
  const enums:Record<string,string>={NUMERIC:'数值',TEXT:'文本',USER_QA:'QA人员决定',SYSTEM_RULE:'系统规则',VERIFY:'核验',APPROVE:'批准',RELEASE:'放行',REJECT:'拒绝',OOS:'超标结果',DEVIATION:'偏差'}
  const slots:Record<string,string>={plan:'方案批准',completion:'取样完成',disposal:'样品处置',review:'检验复核',decision:'质量决定',close:'调查关闭',approval:'报告批准'}
  if(key==='recordStatus'&&value==='EFFECTIVE')return '已生效'
+ if(key.endsWith('At')&&typeof value==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value)){
+  const date=new Date(value)
+  if(!Number.isNaN(date.getTime()))return new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(date)
+ }
+ if(['sampleQuantity','quantity','requestedQuantity','plannedSamplingQuantity','resultNumeric'].includes(key)&&value!=null&&value!==''){
+  const raw=String(value).trim()
+  if(/^-?\d+(?:\.\d+)?$/.test(raw))return raw.replace(/(\.\d*?[1-9])0+$|\.0+$/,'$1')
+ }
  return key==='slot'?slots[String(value)]??'记录签名':key==='objectType'?slotNames[String(value)]??display(value):enums[String(value)]??display(value)
 }
 export const summaryFields=['requestNo','samplingTaskNo','sampleNo','inspectionTaskNo','reportNo','deviationNo','materialLotId','inspectionRequestId','sampleId','status','recordStatus','qualityStatus','inventoryStatus','versionNo','assignedTo']

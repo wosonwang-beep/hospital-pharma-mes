@@ -9,7 +9,10 @@ import java.util.List;
  */
 public final class QcCommands {
  private QcCommands(){}
- public record Item(String itemCode,String itemName,Boolean required,String resultType,String lowerLimit,String upperLimit,String unitId,String textAcceptanceCriteria,String methodCode,String methodVersion){@com.fasterxml.jackson.annotation.JsonAnySetter public void unknown(String field,Object value){throw QcSpecificationRules.invalid("Unknown field: "+field);}}
+ public record Item(String itemCode,String itemName,Boolean required,String resultType,String lowerLimit,String upperLimit,String unitId,String textAcceptanceCriteria,String methodCode,String methodVersion,String itemGroup){
+  public Item(String itemCode,String itemName,Boolean required,String resultType,String lowerLimit,String upperLimit,String unitId,String textAcceptanceCriteria,String methodCode,String methodVersion){this(itemCode,itemName,required,resultType,lowerLimit,upperLimit,unitId,textAcceptanceCriteria,methodCode,methodVersion,null);}
+  @com.fasterxml.jackson.annotation.JsonAnySetter public void unknown(String field,Object value){throw QcSpecificationRules.invalid("Unknown field: "+field);}
+ }
  public record Create(String specificationCode,String specificationName,String basisType,String basisReference,java.time.LocalDate effectiveDate,String remark,List<String> materialIds,List<String> productIds,List<Item> items,String reason){@com.fasterxml.jackson.annotation.JsonAnySetter public void unknown(String field,Object value){throw QcSpecificationRules.invalid("Unknown field: "+field);}}
  public record Edit(Long recordVersion,String specificationCode,String specificationName,String basisType,String basisReference,java.time.LocalDate effectiveDate,String remark,String status,String reason){@com.fasterxml.jackson.annotation.JsonAnySetter public void unknown(String field,Object value){throw QcSpecificationRules.invalid("Unknown field: "+field);}}
  public record ReplaceScope(Long recordVersion,List<String> materialIds,List<String> productIds,String reason){@com.fasterxml.jackson.annotation.JsonAnySetter public void unknown(String field,Object value){throw QcSpecificationRules.invalid("Unknown field: "+field);}}

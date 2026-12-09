@@ -4,6 +4,8 @@ import {useRouter} from 'vue-router'
 import {api,errorMessage,type Page} from '../../api/http'
 import {useAuthStore} from '../../stores/auth'
 import IncomingFacts from './IncomingFacts.vue'
+import {useImmediateModalFocus} from './useImmediateModalFocus'
+import {incomingReferenceId,incomingReferenceSource} from './incomingReferenceSource'
 import MaterialReleaseOverview from './MaterialReleaseOverview.vue'
 import IncomingBusinessOverview from './IncomingBusinessOverview.vue'
 import InspectionRecordOverview from './InspectionRecordOverview.vue'
@@ -15,10 +17,14 @@ import {detailLabel,detailDisplay,documentNumber,documentStatus,readSchemas,audi
 const props=defineProps<{record:IncomingRow;resource:string}>()
 const router=useRouter(),auth=useAuthStore()
 const references=ref<Record<string,{name:string;row:IncomingRow;route?:string}>>({}),lookupNotices=ref<string[]>([])
+const referenceLoading=ref(false),referenceAttempt=ref(0)
 const evidence=ref<IncomingRow|null>(null),evidenceOpen=ref(false),evidenceBusy=ref(false),evidenceError=ref('')
 const compact=computed(()=>['inspection-tasks','inspection-reports'].includes(props.resource)),moreOpen=ref(false),selectedItem=ref<IncomingRow|null>(null)
+const itemModalFocus=useImmediateModalFocus(()=>!!selectedItem.value)
+const evidenceModalFocus=useImmediateModalFocus(()=>evidenceOpen.value)
 const qa=computed(()=>props.resource==='release')
 const ordinary=computed(()=>!compact.value&&!qa.value)
+const simpleInspectionDocument=computed(()=>['inspection-requests','inspection-reports'].includes(props.resource))
 const rootSchema=readSchemas
 const missing=computed(()=>{
  const schema=schemas[rootSchema[props.resource]??'']
@@ -57,30 +63,30 @@ const mappings:Record<string,{url:string;permission:string;route?:string}>={
  investigationId:{url:'/deviations',permission:'qms:deviation:view',route:'/deviations'},
 }
 for(const key of ['assignedTo','performedBy','requestedBy','submittedBy','acceptedBy','sampledBy','receivedBy','reviewedBy','approvedBy','recordedBy','decidedBy','closedBy','decisionBy','createdBy','updatedBy'])mappings[key]={url:'/users',permission:'iam:user:view'}
-for(const key of ['unitId','requestedUnitId','resultUnitId'])mappings[key]={url:'/units',permission:'master:uom:view'}
+for(const key of ['unitId','requestedUnitId','resultUnitId','plannedUnitId'])mappings[key]={url:'/units',permission:'master:uom:view'}
 mappings.instrumentId={url:'/equipment',permission:'master:equipment:view'}
 function referenceName(row:IncomingRow){
  const snap=row.materialSnapshot as IncomingRow|undefined
  return String(row.requestNo??row.samplingTaskNo??row.sampleNo??row.reportNo??row.deviationNo??row.receiptNo??row.lotNo??row.displayName??row.unitName??row.unitCode??row.equipmentName??row.equipmentCode??(row.specificationName??snap?.materialName)??row.id)
 }
 let generation=0
-watch(()=>props.record,async record=>{
+watch([()=>props.record,referenceAttempt],async ([record],previous)=>{
  const current=++generation,found:typeof references.value={},notices=new Set<string>(),seen=new Set<string>(),cache=new Map<string,Promise<IncomingRow>>()
- references.value={};lookupNotices.value=[]
- moreOpen.value=false;selectedItem.value=null
+ references.value={};lookupNotices.value=[];referenceLoading.value=true
+ if(record!==previous?.[0]){moreOpen.value=false;selectedItem.value=null}
  async function visit(value:unknown):Promise<void>{
   if(!value||typeof value!=='object')return
   if(Array.isArray(value)){await Promise.all(value.map(visit));return}
   await Promise.all(Object.entries(value).map(async([key,v])=>{
-   const map=mappings[key]
-   if(map&&typeof v==='string'&&/^[1-9][0-9]*$/.test(v)){
-    const identity=`${key}:${v}`;if(seen.has(identity))return;seen.add(identity)
+   const map=mappings[key],id=incomingReferenceId(v)
+   if(map&&id){
+    const identity=`${key}:${id}`;if(seen.has(identity))return;seen.add(identity)
     if(!auth.can(map.permission)){notices.add(`${detailLabel(key)}：无关联读取权限，保留原始ID。`);return}
     try{
-     const url=`${map.url}/${v}`;let pending=cache.get(url);if(!pending){pending=api<IncomingRow>({url});cache.set(url,pending)}
-     const row=await pending;found[identity]={name:referenceName(row),row,route:map.route?`${map.route}/${v}`:undefined}
-     // Follow only request lineage; never replace signed item snapshots with a current standard.
-     if(key==='inspectionRequestId')await visit(selectFacts(row,['materialLotId','qcSpecificationVersionId','receiptId']))
+     const url=`${map.url}/${id}`;let pending=cache.get(url);if(!pending){pending=api<IncomingRow>({url});cache.set(url,pending)}
+     const row=await pending;found[identity]={name:referenceName(row),row,route:map.route?`${map.route}/${id}`:undefined}
+     // Follow bounded source references; never replace signed item snapshots.
+     await visit(incomingReferenceSource(key,row))
      if(key==='qcSpecificationVersionId')for(const item of rows(row.items)){const id=item.specificationItemId??item.id;found[`qcSpecificationItemId:${id}`]={name:String(item.itemName??item.itemCode??id),row:item}}
     }catch{notices.add(`${detailLabel(key)}：关联记录暂不可读取，保留原始ID。`)}
    }else if(key!=='signatureEvidence'&&key!=='signingTargets')await visit(v)
@@ -109,7 +115,7 @@ watch(()=>props.record,async record=>{
    if(requestRow)await visit(selectFacts(requestRow,['qcSpecificationVersionId']))
   }catch{notices.add('关联检验记录暂不可读取，保留原始引用。')}
  }
- if(current===generation){references.value=found;lookupNotices.value=[...notices]}
+ if(current===generation){references.value=found;lookupNotices.value=[...notices];referenceLoading.value=false}
 },{immediate:true})
 async function openEvidence(metadata:IncomingRow){
  if(!auth.can('trace:view'))return
@@ -123,19 +129,20 @@ function gateText(row:IncomingRow){const code=String(row.code??'');const family=
 <!-- Ordinary documents select T3; the existing material decision route selects T6. -->
 <template><div class="incoming-document" :data-ui-template="qa?'T6':'T3'">
  <a-alert v-if="missing.length||invalidStatus" type="warning" show-icon message="详情响应不完整或状态不符合当前契约，请重新加载并核对数据来源。" :description="invalidStatus?`未识别业务状态：${record.status}`:`缺少：${missing.map(detailLabel).join('、')}`"/>
+ <a-alert v-if="referenceLoading" type="info" show-icon message="正在读取关联来源，数量、单位和人员信息加载中。"/>
+ <a-alert v-else-if="lookupNotices.length" type="warning" show-icon message="部分关联来源尚未读取成功；下方空值不代表原始记录缺失。"><template #description><p v-for="notice in lookupNotices" :key="notice">{{notice}}</p><a-button size="small" @click="referenceAttempt++">重试关联信息</a-button></template></a-alert>
  <InspectionRecordOverview v-if="resource==='inspection-tasks'" :record="record" :request="request" :lot="lot" :references="references" :value-label="valueLabel" @view-item="selectedItem=$event"/>
  <InspectionReportOverview v-if="resource==='inspection-reports'" :record="record" :request="request" :lot="lot" :references="references"/>
- <InspectionPrintPanel v-if="resource==='inspection-reports'&&record.id" :business-id="String(record.id)" :approved="record.status==='APPROVED'&&record.recordStatus==='APPROVED'"/>
+ <div v-if="resource==='inspection-reports'&&record.id" class="report-print-wrap"><InspectionPrintPanel :business-id="String(record.id)" :approved="record.status==='APPROVED'&&record.recordStatus==='APPROVED'"/></div>
  <a-card v-if="ordinary" title="关键事实" class="form-section"><IncomingFacts :value="summary" :label-formatter="inspectionObjectDetailLabel" :value-formatter="valueLabel"/><div v-if="lot" class="related-context"><span>内部批号：{{lot.lotNo}}</span><span>供应商批号：{{lot.supplierLotNo??'—'}}</span><span>质量状态：{{detailDisplay('qualityStatus',lot.qualityStatus)}}</span></div></a-card>
  <IncomingBusinessOverview v-if="ordinary" :record="record" :resource="resource" :value-label="valueLabel"/>
  <MaterialReleaseOverview v-if="qa" :record="record" :lot="lot" :gate-text="gateText"><template #actions><slot name="decision-actions"/></template></MaterialReleaseOverview>
- <button v-if="compact||ordinary" class="evidence-toggle" :aria-expanded="moreOpen" @click="moreOpen=!moreOpen"><span><strong>更多记录与签名信息</strong><small>包含结果修订历史、原始数据、检验方法、仪器信息和电子签名</small></span><span>{{moreOpen?'收起':'展开'}}</span></button>
- <a-card v-if="ordinary||qa" title="关联记录与追溯" class="form-section"><a-space wrap><a-button v-for="r in linked" :key="r.route" type="link" @click="router.push(r.route!)">{{r.name}}</a-button><a-button v-if="lotId&&auth.can('trace:view')" type="link" @click="router.push({path:'/trace',query:{materialLotId:String(lotId)}})">完整来料追溯</a-button></a-space></a-card>
- <div v-show="moreOpen">
+ <button v-if="!simpleInspectionDocument&&(compact||ordinary)" class="evidence-toggle" :aria-expanded="moreOpen" @click="moreOpen=!moreOpen"><span><strong>更多记录与签名信息</strong><small>包含结果修订历史、原始数据、检验方法、仪器信息和电子签名</small></span><span>{{moreOpen?'收起':'展开'}}</span></button>
+ <a-card v-if="ordinary||qa" :title="simpleInspectionDocument?'关联单据':'关联记录与追溯'" class="form-section"><a-space wrap><a-button v-for="r in linked" :key="r.route" type="link" @click="router.push(r.route!)">{{r.name}}</a-button><a-button v-if="resource==='inspection-reports'&&record.status==='APPROVED'&&lotId&&auth.can('qa:material-release:view')" type="link" @click="router.push(`/qa/material-lots/${lotId}/review`)">进入物料放行审查</a-button><a-button v-if="!simpleInspectionDocument&&lotId&&auth.can('trace:view')" type="link" @click="router.push({path:'/trace',query:{materialLotId:String(lotId)}})">完整来料追溯</a-button></a-space></a-card>
+ <div v-if="!simpleInspectionDocument" v-show="moreOpen">
  <a-card v-if="!compact&&!ordinary&&!qa" title="关键事实" class="form-section"><IncomingFacts :value="summary" :label-formatter="inspectionObjectDetailLabel" :value-formatter="valueLabel"/>
   <div v-if="lot" class="related-context"><span>内部批号：{{lot.lotNo}}</span><span>供应商批号：{{lot.supplierLotNo??'—'}}</span><span>质量状态：{{detailDisplay('qualityStatus',lot.qualityStatus)}}</span><span>库存状态：{{detailDisplay('inventoryStatus',lot.inventoryStatus)}}</span></div>
-  <a-space v-if="!ordinary" wrap class="related-context"><a-button v-for="r in linked" :key="r.route" type="link" @click="router.push(r.route!)">{{r.name}}</a-button><a-button v-if="lotId&&auth.can('trace:view')" type="link" @click="router.push({path:'/trace',query:{materialLotId:String(lotId)}})">完整来料追溯</a-button></a-space>
-  <details v-if="lookupNotices.length"><summary>关联信息读取说明</summary><p v-for="notice in lookupNotices" :key="notice">{{notice}}</p></details>
+  <a-space v-if="!ordinary" wrap class="related-context"><a-button v-for="r in linked" :key="r.route" type="link" @click="router.push(r.route!)">{{r.name}}</a-button><a-button v-if="!simpleInspectionDocument&&lotId&&auth.can('trace:view')" type="link" @click="router.push({path:'/trace',query:{materialLotId:String(lotId)}})">完整来料追溯</a-button></a-space>
  </a-card>
  <a-card v-for="section in sections[resource]??[]" :key="section.title" :title="ordinary?section.title+'（完整证据）':section.title" class="form-section"><IncomingFacts :value="facts(record,section.keys)" :label-formatter="detailLabel" :value-formatter="valueLabel"/></a-card>
  <a-card v-if="Object.keys(standard).length" title="请验时冻结的质量标准版本" class="form-section"><IncomingFacts :value="standard" :label-formatter="detailLabel" :value-formatter="valueLabel"/></a-card>
@@ -162,19 +169,17 @@ function gateText(row:IncomingRow){const code=String(row.code??'');const family=
  </a-card>
  <a-card v-if="resource==='deviations'" title="原始结果与最终选定结果证据" class="form-section"><div class="result-comparison"><section v-for="key in ['originalResultRevisionId','selectedResultRevisionId']" :key="key"><h3>{{detailLabel(key)}}</h3><IncomingFacts v-if="references[`${key}:${record[key]}`]" :value="references[`${key}:${record[key]}`]!.row" :label-formatter="detailLabel" :value-formatter="valueLabel"/><p v-else>{{record[key]?`关联结果 ${record[key]} 暂不可读取，请从关联检验记录查看。`:'暂无记录'}}</p></section></div></a-card>
  <template v-if="qa">
- <a-card v-for="[key,title] in [['reports','检验报告证据'],['investigations','来料调查证据'],['decisions','物料质量决定历史']]" :key="key" :title="title" class="form-section"><p v-if="!rows(record[key!]).length">暂无记录</p><section v-for="row in rows(record[key!])" :key="String(row.id)" class="document-section"><h3>{{documentNumber(row)}}</h3><a-button v-if="key==='reports'&&auth.can('qms:report:view')" type="link" @click="router.push(`/quality/inspection-reports/${row.id}`)">查看检验报告</a-button><a-button v-if="key==='investigations'&&auth.can('qms:deviation:view')" type="link" @click="router.push(`/deviations/${row.id}`)">查看来料调查</a-button><a-button v-if="key==='decisions'&&false" type="link" @click="router.push({path:'/audit',query:{objectType:'qms_release_decision',objectId:String(row.id)}})">查看质量决定审计</a-button><IncomingFacts :value="row" :label-formatter="detailLabel" :value-formatter="valueLabel"/></section></a-card>
+ <a-card v-for="[key,title] in [['reports','检验报告证据'],['investigations','来料调查证据'],['decisions','物料质量决定历史']]" :key="key" :title="title" class="form-section"><p v-if="!rows(record[key!]).length">暂无记录</p><section v-for="row in rows(record[key!])" :key="String(row.id)" class="document-section"><h3>{{documentNumber(row)}}</h3><a-button v-if="key==='reports'&&auth.can('qms:report:view')" type="link" @click="router.push(`/quality/inspection-reports/${row.id}`)">查看检验报告</a-button><a-button v-if="key==='investigations'&&auth.can('qms:deviation:view')" type="link" @click="router.push(`/deviations/${row.id}`)">查看来料调查</a-button><IncomingFacts :value="row" :label-formatter="detailLabel" :value-formatter="valueLabel"/></section></a-card>
  </template>
  <a-card title="电子签名记录" class="form-section"><p v-if="!signatures.length">暂无电子签名记录</p><section v-for="(entry,index) in signatures" :key="`${entry.metadata.signatureId}:${index}`" class="document-section"><h3>{{slotNames[String(entry.metadata.objectType)]??'电子签名'}}</h3><p class="muted">{{entry.context}}</p><IncomingFacts :value="entry.metadata" :label-formatter="detailLabel" :value-formatter="valueLabel"/><a-button v-if="auth.can('trace:view')" @click="openEvidence(entry.metadata)">查看签名证据</a-button><p v-else>签名快照需要审计查看权限。</p></section></a-card>
  <a-card title="记录元数据" class="form-section"><IncomingFacts :value="facts(record,readFields)" :label-formatter="detailLabel" :value-formatter="valueLabel"/></a-card>
- <details v-if="compact&&lookupNotices.length"><summary>关联信息读取说明</summary><p v-for="notice in lookupNotices" :key="notice">{{notice}}</p></details>
  </div>
- <a-modal :footer="null" :open="!!selectedItem" :title="`${selectedItem?.itemName??'检验项目'} · 完整检验详情`" width="min(900px, 100vw)" @cancel="selectedItem=null"><IncomingFacts v-if="selectedItem" :value="selectedItem" :label-formatter="detailLabel" :value-formatter="valueLabel"/><section v-for="(entry,index) in signatureEntries(selectedItem)" :key="index" class="document-section"><h3>{{slotNames[String(entry.metadata.objectType)]??'电子签名'}}</h3><IncomingFacts :value="entry.metadata" :label-formatter="detailLabel" :value-formatter="valueLabel"/><a-button v-if="auth.can('trace:view')" @click="openEvidence(entry.metadata)">查看签名证据</a-button></section></a-modal>
- <a-modal :footer="null" v-model:open="evidenceOpen" title="电子签名证据（只读）" width="min(720px, 100vw)"><a-spin v-if="evidenceBusy"/><a-alert v-if="evidenceError" type="error" :message="evidenceError"/><IncomingFacts v-if="evidence" :value="evidence" :label-formatter="detailLabel" :value-formatter="valueLabel"/></a-modal>
+ <a-modal :wrap-class-name="itemModalFocus.wrapClass" :focus-trigger-after-close="false" @after-close="itemModalFocus.afterClose" :footer="null" :open="!!selectedItem" :title="`${selectedItem?.itemName??'检验项目'} · 完整检验详情`" width="min(900px, 100vw)" @cancel="selectedItem=null"><IncomingFacts v-if="selectedItem" :value="selectedItem" :label-formatter="detailLabel" :value-formatter="valueLabel"/><section v-for="(entry,index) in signatureEntries(selectedItem)" :key="index" class="document-section"><h3>{{slotNames[String(entry.metadata.objectType)]??'电子签名'}}</h3><IncomingFacts :value="entry.metadata" :label-formatter="detailLabel" :value-formatter="valueLabel"/><a-button v-if="auth.can('trace:view')" @click="openEvidence(entry.metadata)">查看签名证据</a-button></section></a-modal>
+ <a-modal :wrap-class-name="evidenceModalFocus.wrapClass" :focus-trigger-after-close="false" @after-close="evidenceModalFocus.afterClose" :footer="null" v-model:open="evidenceOpen" title="电子签名证据（只读）" width="min(720px, 100vw)"><a-spin v-if="evidenceBusy"/><a-alert v-if="evidenceError" type="error" :message="evidenceError"/><IncomingFacts v-if="evidence" :value="evidence" :label-formatter="detailLabel" :value-formatter="valueLabel"/></a-modal>
 </div></template>
 <style scoped>
 .evidence-toggle{width:100%;display:flex;align-items:center;justify-content:space-between;gap:16px;text-align:left;background:#fff;border:1px solid var(--mes-ui-border,#e8edf3);border-radius:10px;padding:20px;color:#26364d;margin-bottom:16px;cursor:pointer;font:inherit}.evidence-toggle strong{display:block;font-size:14px;font-weight:600}.evidence-toggle small{display:block;font-size:12px;color:#66758a;margin-top:6px}.evidence-toggle:focus-visible{outline:2px solid #1677ff;outline-offset:2px}
 .incoming-document{min-width:0}.document-section{border-top:1px solid var(--mes-border,#e8edf3);padding-top:16px;margin-top:16px;min-width:0}.document-section:first-child{border-top:0;margin-top:0;padding-top:0}h3,h4{font-size:15px;font-weight:600;margin:0 0 12px}.result-version{margin-top:16px;padding:16px;border:1px solid var(--mes-border,#e8edf3);border-radius:8px;min-width:0}.result-comparison,.decision-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}.result-comparison>section{min-width:0}.related-context{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px}.muted,details{color:#596778;font-size:12px}p{overflow-wrap:anywhere}details{margin-top:12px}details summary{cursor:pointer}@media(max-width:767px){.result-comparison,.decision-grid{grid-template-columns:minmax(0,1fr)}.result-version{padding:12px}}
 .evidence-toggle>span:last-child{flex-shrink:0;white-space:nowrap}
+.report-print-wrap{max-width:960px;width:100%;margin:16px auto 0}
 </style>
-
-\n

@@ -1,3 +1,7 @@
+## 2026-12-04 MES-GMP本地端口8086
+
+用户明确指定后端8086，前端5173保持，按[有界批准](development/decisions/MES_BACKEND_PORT_8086_20261204_APPROVED.md)执行。替代旧本机8080指针，不变更业务/环境数量/迁移授权；历史证据保持，运行状态仅MES_TASKS。
+
 Approved current receipt-template normalization (2026-10-12): [normal version workflow](development/decisions/PRINT_RECEIPT_NORMAL_VERSION_20261012.md), same human Sentinel_88767a63e37c81918a08f7c75b92cb38 plus parent authorization to use existing append/validate/publish/binding. Original published content remains immutable history, no extra deletion/guard/permission/design change. Runtime status only MES_TASKS.md.
 
 Approved bounded remaining print cleanup (2026-10-12): [six-ID decision](development/decisions/PRINT_REMAINING_CLEANUP_20261012.md), human Sentinel_88767a63e37c81918a08f7c75b92cb38; V061 exact unpublished delete exception only. Published-content update protections unchanged; current68 normalization has an explicit immutable-version conflict. Runtime status only MES_TASKS.md.
@@ -9,6 +13,18 @@ Approved bounded printing correction (2026-10-12): [PRINT-ONCE-001](development/
 设计已由父对话授权设计负责人批准；[DCP-PRODUCT-FINISHED-ROOT-001](development/DCP-PRODUCT-FINISHED-ROOT-001-APPROVED.md)仅覆盖产品标准/V2计划/独立成品库存及必要消费者，v1.0.23历史不改；新流水应用层不可变，不新增触发器。部署须先隔离验证和父任务审核。运行进度仅MES_TASKS.md。
 
 # Hospital Pharmaceutical MES V2.0 Project Baseline
+
+## 2026-12-05 当前生产功能显示名称
+
+用户明确将“生产批”功能改称[生产指令](development/decisions/MES_PRODUCTION_INSTRUCTION_NAME_20261205_APPROVED.md)。本补充仅覆盖当前菜单/页面/关联标签；实际生产批号、MainBatch标识、数据库/API/权限/状态和历史冻结文档不变。投料记录按[显示批准](development/decisions/MES_CHARGE_QUALIFICATION_DISPLAY_20261205_APPROVED.md)隐藏人员资格明细，保留后台门禁和历史证据。运行结果仍只见MES_TASKS.md。
+
+## 2026-12-04 仅桌面端验证范围
+
+用户明确MES没有手机端，[批准记录](development/decisions/MES_DESKTOP_ONLY_SCOPE_20261204_APPROVED.md)将当前界面验证限定桌面Web，默认1440/1280，不再要求移动布局/375或默认900检查。Global UI V2/T1–T6与v1.0.23业务合同保持；历史发布和验收事实不改，桌面功能/权限/键盘/恢复/数据/G5要求保留。运行状态仍只在MES_TASKS.md。
+
+## 2026-12-03 自动业务编号有界补充
+
+用户明确批准[按组织、单据类型每日四位流水](development/decisions/BUSINESS_DAILY_NUMBER_20261203_APPROVED.md)：七类原随机自动业务号采用YYYYMMDD0001；已分配号不复用。仅此生成规则及必要持久分配设施扩展，历史业务号/证据、物料月批号、手工输入合同及v1.0.23其他规则不变。迁移与验收进度仅MES_TASKS.md。
 
 This document is the compact, stable entry point for product and engineering context. It does not track task status or reproduce detailed domain design.
 

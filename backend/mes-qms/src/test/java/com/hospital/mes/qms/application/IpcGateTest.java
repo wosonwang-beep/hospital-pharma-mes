@@ -20,4 +20,11 @@ class IpcGateTest {
   var service=new IpcService(instances,mock(IpcResultMapper.class),mock(IpcReviewMapper.class),mock(QualityOperationQueryService.class),mock(MasterMutation.class),mock(SignedRecordSupport.class),json);
   assertThatThrownBy(()->service.requireComplete(1,10,json.readTree("{\"ipcDefinitions\":[{\"ipcCode\":\"PH\",\"required\":true}]}"))).isInstanceOfSatisfying(ComplianceException.class,ex->assertThat(ex.code()).isEqualTo("IPC_REQUIRED_PENDING"));
  }
+ @Test void unreviewedOptionalPassBlocksOperationCompletion() throws Exception {
+  var instances=mock(IpcInstanceMapper.class);var results=mock(IpcResultMapper.class);var reviews=mock(IpcReviewMapper.class);var signatures=mock(SignedRecordSupport.class);var json=new ObjectMapper();
+  var instance=new IpcInstanceEntity();instance.setId(30L);instance.setCurrentResultRevisionId(31L);var original=new IpcResultEntity();original.setId(31L);original.setIpcInstanceId(30L);original.setResultConclusion("PASS");original.setRecordedBy(101L);original.setSignatureId(401L);
+  when(instances.selectList(any())).thenReturn(java.util.List.of(instance));when(results.selectOne(any())).thenReturn(original);when(reviews.selectOne(any())).thenReturn(null);when(signatures.valid(1L,401L)).thenReturn(true);
+  var service=new IpcService(instances,results,reviews,mock(QualityOperationQueryService.class),mock(MasterMutation.class),signatures,json);
+  assertThatThrownBy(()->service.requireComplete(1,10,json.readTree("{\"ipcDefinitions\":[]}"))).isInstanceOfSatisfying(ComplianceException.class,ex->assertThat(ex.code()).isEqualTo("IPC_REQUIRED_PENDING"));
+ }
 }

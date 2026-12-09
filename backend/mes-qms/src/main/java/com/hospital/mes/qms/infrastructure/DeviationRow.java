@@ -31,6 +31,8 @@ public class DeviationRow extends MutableIncomingRow {
  public Long getOriginalResultRevisionId(){return originalResultRevisionId;} public void setOriginalResultRevisionId(Long value){originalResultRevisionId=value;}
  private String investigationSummary;
  public String getInvestigationSummary(){return investigationSummary;} public void setInvestigationSummary(String value){investigationSummary=value;}
+ private Long investigatedBy;
+ public Long getInvestigatedBy(){return investigatedBy;} public void setInvestigatedBy(Long value){investigatedBy=value;}
  private String decisionCode;
  public String getDecisionCode(){return decisionCode;} public void setDecisionCode(String value){decisionCode=value;}
  private Long decisionSignatureId;

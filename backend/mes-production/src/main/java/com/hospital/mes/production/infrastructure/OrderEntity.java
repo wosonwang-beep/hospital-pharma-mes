@@ -14,6 +14,8 @@ import java.time.*;
  public Long getUnitId(){return unitId;} public void setUnitId(Long value){unitId=value;}
  private LocalDate plannedDate;
  public LocalDate getPlannedDate(){return plannedDate;} public void setPlannedDate(LocalDate value){plannedDate=value;}
+ private String workshop;
+ public String getWorkshop(){return workshop;} public void setWorkshop(String value){workshop=value;}
  private String status;
  public String getStatus(){return status;} public void setStatus(String value){status=value;}
  @Override public java.util.List<String> allowedActions(){return java.util.List.of();}

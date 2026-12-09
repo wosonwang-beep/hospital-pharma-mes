@@ -77,6 +77,11 @@ import org.springframework.transaction.annotation.Transactional;
 @ActiveProfiles("local")
 @Transactional
 public class RealBusinessScenarioSeedIT {
+    @org.junit.jupiter.api.BeforeEach
+    void requireTraceableScenarioData() {
+        throw new IllegalStateException("BUSINESS_DATA_SOURCE_REQUIRED: 当前场景仍含自动补造资格、固定检验读数和随机业务编码；须完成实际载荷与来源整改，禁止继续写库。原断言保留，本失败不是跳过或验收通过。");
+    }
+
     @DynamicPropertySource
     static void isolatedOnly(DynamicPropertyRegistry registry) { /* use local DEV datasource from explicit SPRING_CONFIG_IMPORT */ }
     @Autowired JdbcTemplate jdbc;

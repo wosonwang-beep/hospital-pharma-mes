@@ -51,7 +51,7 @@ onMounted(load)
 <template>
 <main data-ui-template="T1" class="admin-page master-page t1-query-list ebr-template-list">
  <header class="admin-page-header">
-  <div><h1>批记录目录模板</h1><p>定义完整生产批电子批记录的目录骨架，按生产工艺引用工序表单和各业务模块原始记录。</p></div>
+  <div><h1>批记录目录模板</h1><p>定义完整生产指令电子批记录的目录骨架，按生产工艺引用工序表单和各业务模块原始记录。</p></div>
   <a-button v-if="auth.can('ebr:template:create')" type="primary" @click="open()">＋ 新建目录模板</a-button>
  </header>
 

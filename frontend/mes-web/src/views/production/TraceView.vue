@@ -9,7 +9,7 @@ import ReadReference from '../master/ReadReference.vue'
 import ProcessLookup from '../process/ProcessLookup.vue'
 import { useAuthStore } from '../../stores/auth'
 import { display } from '../quality/incomingModel'
-import { traceDestination, traceTypeNames as typeNames, type TraceNode } from './tracePresentation'
+import { traceDestination, traceSubjectStage, traceTypeNames as typeNames, type TraceNode } from './tracePresentation'
 import { traceRelationLabel } from './traceRelationLabels'
 
 interface Edge { sourceType:string;sourceId:string;targetType:string;targetId:string;relation:string }
@@ -25,15 +25,13 @@ const selected=ref<Node|null>(null),keyword=ref(''),nodeType=ref(''),detailsOpen
 async function search(){
  busy.value=true;request.clear();selected.value=null
  try{
-  if(Boolean(mainBatchId.value.trim())===Boolean(materialLotId.value.trim()))throw Error('请选择生产批或物料批中的一个进行追溯')
+  if(Boolean(mainBatchId.value.trim())===Boolean(materialLotId.value.trim()))throw Error('请选择生产指令或物料批中的一个进行追溯')
   result.value=await api({url:'/trace',params:{mainBatchId:mainBatchId.value||undefined,materialLotId:materialLotId.value||undefined}})
  }catch(e){result.value=null;await request.failure(e)}finally{busy.value=false}
 }
 const nodes=computed(()=>result.value?.nodes??[])
 const edges=computed(()=>result.value?.edges??[])
 function key(n:Node){return String(n.type)+':'+String(n.id)}
-function actualFinishedLot(id:string){return edges.value.some(e=>e.sourceType==='MAIN_BATCH'&&e.targetType==='MATERIAL_LOT'&&e.targetId===id)}
-function isFinishedDecision(id:string){return edges.value.some(e=>e.sourceType==='MATERIAL_LOT'&&e.targetType==='RELEASE_DECISION'&&e.targetId===id&&actualFinishedLot(e.sourceId))}
 const stages=[
  {key:'incoming',title:'来料与供应商',hint:'供应商、收货、来料检验与物料放行',types:['SUPPLIER','RECEIPT','RECEIPT_ITEM','INSPECTION_REQUEST','SAMPLING_TASK','SAMPLING_DETAIL','INSPECTION_TASK','INSPECTION_ITEM','TEST_EXECUTION','REPORT','QC_SPECIFICATION']},
  {key:'material',title:'领料与投料',hint:'出库、称量、实际投料与生产准备',types:['MATERIAL_REQUEST','MATERIAL_ISSUE','MATERIAL_ISSUE_ITEM','ISSUE_RETURN','WEIGHING','CHARGE']},
@@ -44,9 +42,7 @@ const stages=[
 ]
 function stageOf(n:Node){
  const type=String(n.type),id=String(n.id)
- if(type==='MATERIAL_LOT')return actualFinishedLot(id)?'finished':'incoming'
- if(type==='RELEASE_DECISION')return isFinishedDecision(id)?'quality':'incoming'
- return stages.find(s=>s.types.includes(type))?.key
+ return traceSubjectStage({type,id},edges.value)??stages.find(s=>s.types.includes(type))?.key
 }
 const stageData=computed(()=>stages.map((stage,index)=>{
  const records=nodes.value.filter(n=>stageOf(n)===stage.key)
@@ -95,7 +91,7 @@ onMounted(()=>{if(mainBatchId.value||materialLotId.value)void search()})
   <a-alert v-if="error" type="error" :message="error" show-icon/>
   <a-card class="query-card" title="追溯条件"><form class="query-form" @submit.prevent="search">
    <label v-if="auth.can('production:batch:view')&&auth.can('master:product:view')"><span class="form-field-label">产品</span><ProcessLookup v-model="productId" resource="products" label="追溯产品" allow-clear @update:model-value="mainBatchId=''"/></label>
-   <label><span class="form-field-label">生产批</span><IncomingReferencePicker v-if="auth.can('production:batch:view')" v-model="mainBatchId" field="mainBatchId" :context="{}" :query-filters="{productId}"/><input v-else v-model="mainBatchId" class="master-native-input" aria-label="生产批"/></label>
+   <label><span class="form-field-label">生产指令</span><IncomingReferencePicker v-if="auth.can('production:batch:view')" v-model="mainBatchId" field="mainBatchId" :context="{}" :query-filters="{productId}"/><input v-else v-model="mainBatchId" class="master-native-input" aria-label="生产指令"/></label>
    <label v-if="auth.can('wms:inventory:view')&&auth.can('master:material:view')"><span class="form-field-label">物料</span><ProcessLookup v-model="materialId" resource="materials" label="追溯物料" allow-clear @update:model-value="materialLotId=''"/></label>
    <label><span class="form-field-label">物料批次</span><IncomingReferencePicker v-if="auth.can('wms:inventory:view')" v-model="materialLotId" field="materialLotId" :context="{}" :query-filters="{materialId}"/><input v-else v-model="materialLotId" class="master-native-input" aria-label="物料批次"/></label>
    <a-space><a-button type="primary" html-type="submit" :loading="busy">查询追溯</a-button></a-space>
@@ -120,7 +116,7 @@ onMounted(()=>{if(mainBatchId.value||materialLotId.value)void search()})
     <summary>展开完整证据关系图（{{nodes.length}} 条记录、{{edges.length}} 条关系）</summary>
     <div v-if="detailsOpen">
      <div class="trace-filters">
-      <label>记录类型<a-select show-search option-filter-prop="children" v-model:value="nodeType" class="master-native-input"><a-select-option value="">全部</a-select-option><a-select-option v-for="type in [...new Set(nodes.map(n=>String(n.type)))]" :key="type" :value="type">{{typeNames[type]??type}}</a-select-option></a-select></label>
+      <label>记录类型<a-select show-search option-filter-prop="children" v-model:value="nodeType" class="master-select-control"><a-select-option value="">全部</a-select-option><a-select-option v-for="type in [...new Set(nodes.map(n=>String(n.type)))]" :key="type" :value="type">{{typeNames[type]??type}}</a-select-option></a-select></label>
       <label>编号或名称<input v-model="keyword" class="master-native-input" aria-label="追溯记录过滤"/></label>
       <span class="muted">当前显示 {{visibleNodes.length}} / {{filteredNodes.length}} 个节点、{{lines.length}} 条可见关系</span>
      </div>

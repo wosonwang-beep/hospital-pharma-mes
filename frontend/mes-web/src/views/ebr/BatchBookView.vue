@@ -60,7 +60,7 @@ watch(()=>route.params.id,()=>{blob.value=null;pdfOpen.value=false;selected.valu
    <p v-else>以实际生产批次为中心组织工序表单和各业务模块原始记录。</p>
   </div>
   <a-space wrap>
-   <a-button @click="router.push('/production/batches/'+route.params.id)">返回生产批</a-button>
+   <a-button @click="router.push('/production/batches/'+route.params.id)">返回生产指令</a-button>
    <a-button v-if="book&&auth.can('qa:batch-review')" @click="router.push('/qa/batches/'+book.mainBatchId+'/review')">批记录审核</a-button>
    <a-button :loading="busy" @click="load">刷新记录</a-button>
   </a-space>

@@ -560,6 +560,13 @@
           ],
           "format": "date"
         },
+        "workshop": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 100
+        },
         "subBatchPlan": {
           "type": "array",
           "items": {
@@ -709,6 +716,13 @@
             "null"
           ],
           "format": "date"
+        },
+        "workshop": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 100
         },
         "versionNo": {
           "type": "integer",
@@ -1309,6 +1323,13 @@
             "null"
           ],
           "format": "date"
+        },
+        "workshop": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 100
         },
         "processSnapshotId": {
           "type": [
@@ -1979,6 +2000,13 @@
           ],
           "format": "date"
         },
+        "workshop": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 100
+        },
         "versionNo": {
           "type": "integer",
           "minimum": 0
@@ -2465,6 +2493,13 @@
           ],
           "format": "date"
         },
+        "workshop": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 100
+        },
         "status": {
           "type": "string",
           "enum": [
@@ -2636,6 +2671,13 @@
             "null"
           ],
           "format": "date"
+        },
+        "workshop": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 100
         },
         "reason": {
           "type": "string",
@@ -3108,6 +3150,13 @@
             "null"
           ],
           "format": "date"
+        },
+        "workshop": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 100
         },
         "versionNo": {
           "type": "integer",

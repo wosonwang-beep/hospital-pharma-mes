@@ -35,13 +35,20 @@ class IncomingCrossroleRouteAuthorizationTest {
     MockMvc mvc;
     @BeforeEach void setup(){mvc=MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();}
     static Stream<Arguments> routes(){return Stream.of(
+        Arguments.of(HttpMethod.GET,"/api/v1/finished-batches/655/chain","wms:inventory:view"),
+        Arguments.of(HttpMethod.GET,"/api/v1/finished-material-lots/1355/chain","wms:inventory:view"),
         Arguments.of(HttpMethod.GET,"/api/v1/wms/receipts/485/items/502/inspection-request","wms:receipt:view"),
         Arguments.of(HttpMethod.POST,"/api/v1/wms/receipts/485/items/502/inspection-request","wms:receipt:confirm"),
         Arguments.of(HttpMethod.POST,"/api/v1/quality/inspection-requests/220/confirm-and-generate","qms:inspection-request:accept"),
         Arguments.of(HttpMethod.POST,"/api/v1/quality/sampling-tasks/330/submit-to-warehouse","qms:sampling:execute"),
         Arguments.of(HttpMethod.POST,"/api/v1/quality/sampling-tasks/330/plan","qms:sampling:assign"),
         Arguments.of(HttpMethod.POST,"/api/v1/quality/inspection-tasks/440/bind-sample","qms:test:execute"),
-        Arguments.of(HttpMethod.POST,"/api/v1/quality/samples/550/receive","qms:sample:receive"));}
+        Arguments.of(HttpMethod.POST,"/api/v1/quality/samples/550/receive","qms:sample:receive"),
+        Arguments.of(HttpMethod.GET,"/api/v1/deviations/610/capas","qms:capa:view"),
+        Arguments.of(HttpMethod.POST,"/api/v1/deviations/610/capas","qms:capa:create"),
+        Arguments.of(HttpMethod.POST,"/api/v1/capas/710/start","qms:capa:update"),
+        Arguments.of(HttpMethod.POST,"/api/v1/capas/710/complete","qms:capa:update"),
+        Arguments.of(HttpMethod.POST,"/api/v1/capas/710/verify","qms:capa:verify"));}
     @ParameterizedTest @MethodSource("routes")
     void exactExistingPermissionReachesController(HttpMethod method,String path,String permission)throws Exception{
         mvc.perform(request(method,path).with(user("authorized").authorities(new SimpleGrantedAuthority(permission)))).andExpect(status().isOk());
@@ -67,6 +74,17 @@ class IncomingCrossroleRouteAuthorizationTest {
         Arguments.of(List.of("qms:sampling:warehouse-confirm","wms:inventory:sample-outbound"),200),
         Arguments.of(List.of("qms:sampling:warehouse-confirm"),403),
         Arguments.of(List.of("wms:inventory:sample-outbound"),403));}
+    @ParameterizedTest @MethodSource("balanceRecalculatePermissionSets")
+    void balanceRecalculateRequiresWriteAuthorityInAdditionToView(List<String> permissions,int expected)throws Exception{
+        var auth=permissions.stream().map(SimpleGrantedAuthority::new).toList();
+        mvc.perform(request(HttpMethod.POST,"/api/v1/main-batches/655/material-balance/recalculate").with(user("operator").authorities(auth))).andExpect(status().is(expected));
+    }
+    static Stream<Arguments> balanceRecalculatePermissionSets(){return Stream.of(
+        Arguments.of(List.of("balance:view"),403),
+        Arguments.of(List.of("balance:view","mes:quantity:record"),200),
+        Arguments.of(List.of("balance:view","balance:investigate"),200),
+        Arguments.of(List.of("balance:view","balance:approve"),200),
+        Arguments.of(List.of("mes:quantity:record"),403));}
     @Configuration @EnableWebMvc @EnableWebSecurity @Import(SecurityConfiguration.class)
     static class ProbeConfig {
         @Bean SecurityErrorWriter errors(){return new SecurityErrorWriter(new ObjectMapper(),()->"route-test");}
@@ -74,7 +92,7 @@ class IncomingCrossroleRouteAuthorizationTest {
         @Bean ProbeController probe(){return new ProbeController();}
     }
     @RestController static class ProbeController {
-        @RequestMapping({"/api/v1/wms/receipts/{receiptId}/items/{itemId}/inspection-request","/api/v1/quality/inspection-requests/{id}/confirm-and-generate","/api/v1/quality/sampling-tasks/{id}/submit-to-warehouse","/api/v1/quality/sampling-tasks/{id}/confirm-sample-outbound","/api/v1/quality/sampling-tasks/{id}/plan","/api/v1/quality/inspection-tasks/{id}/bind-sample","/api/v1/quality/samples/{id}/receive"})
+        @RequestMapping({"/api/v1/finished-batches/{id}/chain","/api/v1/finished-material-lots/{id}/chain","/api/v1/wms/receipts/{receiptId}/items/{itemId}/inspection-request","/api/v1/quality/inspection-requests/{id}/confirm-and-generate","/api/v1/quality/sampling-tasks/{id}/submit-to-warehouse","/api/v1/quality/sampling-tasks/{id}/confirm-sample-outbound","/api/v1/quality/sampling-tasks/{id}/plan","/api/v1/quality/inspection-tasks/{id}/bind-sample","/api/v1/quality/samples/{id}/receive","/api/v1/deviations/{id}/capas","/api/v1/capas/{id}/start","/api/v1/capas/{id}/complete","/api/v1/capas/{id}/verify","/api/v1/main-batches/{id}/material-balance/recalculate"})
         String accept(){return "reached";}
     }
 }

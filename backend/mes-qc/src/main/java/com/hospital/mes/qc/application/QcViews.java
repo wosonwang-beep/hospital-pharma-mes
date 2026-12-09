@@ -4,7 +4,9 @@ import java.util.List;
 public final class QcViews {
  private QcViews(){}
  /** One inspection item of a standard; the unit id stays a string in every QC projection. */
- public record Item(String specificationItemId,String itemCode,String itemName,boolean required,String resultType,String lowerLimit,String upperLimit,String unitId,String textAcceptanceCriteria,String methodCode,String methodVersion){}
+ public record Item(String specificationItemId,String itemCode,String itemName,boolean required,String resultType,String lowerLimit,String upperLimit,String unitId,String textAcceptanceCriteria,String methodCode,String methodVersion,String itemGroup){
+  public Item(String specificationItemId,String itemCode,String itemName,boolean required,String resultType,String lowerLimit,String upperLimit,String unitId,String textAcceptanceCriteria,String methodCode,String methodVersion){this(specificationItemId,itemCode,itemName,required,resultType,lowerLimit,upperLimit,unitId,textAcceptanceCriteria,methodCode,methodVersion,null);}
+ }
  /** One applicability row: a standard applies to this material or this product. */
  public record Scope(String scopeId,String subjectType,String subjectId,String subjectCode,String subjectName){}
  /** One maintained revision of the basic record, used only to show who changed what and why. */

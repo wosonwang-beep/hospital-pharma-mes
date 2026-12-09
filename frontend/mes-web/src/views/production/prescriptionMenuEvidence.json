@@ -1,0 +1,354 @@
+{
+  "draft": {
+    "id": "1",
+    "orgId": "1",
+    "createdBy": "11556",
+    "createdAt": "2026-10-07T10:53:04.311Z",
+    "updatedBy": "11556",
+    "updatedAt": "2026-10-07T10:53:04.311Z",
+    "versionNo": 0,
+    "prescriptionCode": "RX-KCL30-制备工艺",
+    "prescriptionName": "氯化钾溶液 · 历史迁移处方",
+    "productId": "1",
+    "processPackageId": "1",
+    "batchBasisQty": "120000",
+    "unitId": "3",
+    "status": "DRAFT",
+    "effectiveFrom": null,
+    "effectiveTo": null,
+    "allowedActions": [
+      "EDIT",
+      "ACTIVATE"
+    ],
+    "productName": "氯化钾溶液",
+    "processCode": "KCL30-制备工艺",
+    "items": [
+      {
+        "id": "14",
+        "lineNo": 1,
+        "materialId": "1",
+        "requiredQty": "12000",
+        "unitId": "1",
+        "overagePct": null,
+        "critical": true
+      },
+      {
+        "id": "15",
+        "lineNo": 2,
+        "materialId": "2",
+        "requiredQty": "60",
+        "unitId": "1",
+        "overagePct": null,
+        "critical": true
+      },
+      {
+        "id": "16",
+        "lineNo": 3,
+        "materialId": "3",
+        "requiredQty": "600",
+        "unitId": "3",
+        "overagePct": null,
+        "critical": true
+      },
+      {
+        "id": "17",
+        "lineNo": 4,
+        "materialId": "4",
+        "requiredQty": "600",
+        "unitId": "3",
+        "overagePct": null,
+        "critical": true
+      }
+    ]
+  },
+  "active": {
+    "id": "2",
+    "orgId": "1",
+    "createdBy": "11556",
+    "createdAt": "2026-10-07T10:55:07.200Z",
+    "updatedBy": "11556",
+    "updatedAt": "2026-11-09T09:25:21.374Z",
+    "versionNo": 1,
+    "prescriptionCode": "RX-HYTEA100-制备工艺",
+    "prescriptionName": "喉咽茶合剂 · 历史迁移处方",
+    "productId": "2",
+    "processPackageId": "2",
+    "batchBasisQty": "400000",
+    "unitId": "3",
+    "status": "ACTIVE",
+    "effectiveFrom": "2026-11-09T09:25:21.374Z",
+    "effectiveTo": null,
+    "allowedActions": [
+      "DEACTIVATE"
+    ],
+    "productName": "喉咽茶合剂",
+    "processCode": "HYTEA100-制备工艺",
+    "items": [
+      {
+        "id": "1",
+        "lineNo": 1,
+        "materialId": "6",
+        "requiredQty": "96",
+        "unitId": "2",
+        "overagePct": null,
+        "critical": true
+      },
+      {
+        "id": "2",
+        "lineNo": 2,
+        "materialId": "7",
+        "requiredQty": "48",
+        "unitId": "2",
+        "overagePct": null,
+        "critical": true
+      },
+      {
+        "id": "3",
+        "lineNo": 3,
+        "materialId": "8",
+        "requiredQty": "48",
+        "unitId": "2",
+        "overagePct": null,
+        "critical": true
+      },
+      {
+        "id": "4",
+        "lineNo": 4,
+        "materialId": "9",
+        "requiredQty": "16",
+        "unitId": "2",
+        "overagePct": null,
+        "critical": true
+      },
+      {
+        "id": "5",
+        "lineNo": 5,
+        "materialId": "10",
+        "requiredQty": "30",
+        "unitId": "2",
+        "overagePct": null,
+        "critical": true
+      },
+      {
+        "id": "6",
+        "lineNo": 6,
+        "materialId": "11",
+        "requiredQty": "1.4",
+        "unitId": "2",
+        "overagePct": null,
+        "critical": true
+      }
+    ]
+  },
+  "process": {
+    "id": "1",
+    "orgId": "1",
+    "createdBy": "11556",
+    "createdAt": "2026-10-07T10:53:04.311Z",
+    "updatedBy": "11556",
+    "updatedAt": "2026-10-15T15:12:05.232Z",
+    "productId": "1",
+    "packageCode": "KCL30-制备工艺",
+    "status": "ACTIVE",
+    "packageName": null,
+    "description": null,
+    "processVersion": null,
+    "effectiveApprovedDate": null,
+    "allowedActions": [
+      "DISABLE"
+    ],
+    "productIds": [
+      "1"
+    ],
+    "applicableProducts": [
+      {
+        "id": "1",
+        "productId": "1",
+        "productCode": "KCL30",
+        "productName": "氯化钾溶液",
+        "status": "ACTIVE",
+        "specification": "30ml:3g/瓶",
+        "dosageForm": "溶液剂"
+      }
+    ],
+    "productName": "氯化钾溶液",
+    "currentDefinition": {
+      "id": "1",
+      "status": "EFFECTIVE",
+      "formula": {
+        "formulaCode": "KCL30-配方",
+        "batchBasisQty": "120000",
+        "unitId": "3",
+        "items": [
+          {
+            "lineNo": 1,
+            "materialId": "1",
+            "requiredQty": "12000",
+            "unitId": "1",
+            "overagePct": null,
+            "critical": true
+          },
+          {
+            "lineNo": 2,
+            "materialId": "2",
+            "requiredQty": "60",
+            "unitId": "1",
+            "overagePct": null,
+            "critical": true
+          },
+          {
+            "lineNo": 3,
+            "materialId": "3",
+            "requiredQty": "600",
+            "unitId": "3",
+            "overagePct": null,
+            "critical": true
+          },
+          {
+            "lineNo": 4,
+            "materialId": "4",
+            "requiredQty": "600",
+            "unitId": "3",
+            "overagePct": null,
+            "critical": true
+          }
+        ]
+      },
+      "route": {
+        "routeCode": "KCL30-工序路线",
+        "operations": [
+          {
+            "operationCode": "OP01",
+            "operationName": "称量与投料",
+            "sequenceNo": 1,
+            "requiredRole": "MES_PRODUCTION",
+            "completionRule": {
+              "kind": "EBR_COMPLETE"
+            },
+            "predecessorCodes": [],
+            "requiredEquipmentType": null,
+            "clearanceRequired": true,
+            "parameters": [],
+            "ipcDefinitions": []
+          },
+          {
+            "operationCode": "OP02",
+            "operationName": "溶解与配制",
+            "sequenceNo": 2,
+            "requiredRole": "MES_PRODUCTION",
+            "completionRule": {
+              "kind": "EBR_COMPLETE"
+            },
+            "predecessorCodes": [
+              "OP01"
+            ],
+            "requiredEquipmentType": null,
+            "clearanceRequired": true,
+            "parameters": [
+              {
+                "parameterCode": "STIR_TIME",
+                "parameterName": "搅拌时间",
+                "acquisitionMode": "MANUAL",
+                "unitId": "13",
+                "lowerLimit": "15",
+                "upperLimit": "15"
+              }
+            ],
+            "ipcDefinitions": []
+          },
+          {
+            "operationCode": "OP03",
+            "operationName": "过滤",
+            "sequenceNo": 3,
+            "requiredRole": "MES_PRODUCTION",
+            "completionRule": {
+              "kind": "EBR_COMPLETE"
+            },
+            "predecessorCodes": [
+              "OP02"
+            ],
+            "requiredEquipmentType": null,
+            "clearanceRequired": true,
+            "parameters": [],
+            "ipcDefinitions": [
+              {
+                "ipcCode": "KCL_ASSAY",
+                "name": "氯化钾含量",
+                "required": true,
+                "resultType": "NUMERIC",
+                "lowerLimit": "9.5",
+                "upperLimit": "10.5",
+                "expectedText": null,
+                "unitId": "7",
+                "methodReference": "半成品氯化钾含量检查"
+              }
+            ]
+          },
+          {
+            "operationCode": "OP04",
+            "operationName": "分装",
+            "sequenceNo": 4,
+            "requiredRole": "MES_PRODUCTION",
+            "completionRule": {
+              "kind": "EBR_COMPLETE"
+            },
+            "predecessorCodes": [
+              "OP03"
+            ],
+            "requiredEquipmentType": null,
+            "clearanceRequired": true,
+            "parameters": [],
+            "ipcDefinitions": []
+          },
+          {
+            "operationCode": "OP05",
+            "operationName": "贴签与包装",
+            "sequenceNo": 5,
+            "requiredRole": "MES_PRODUCTION",
+            "completionRule": {
+              "kind": "EBR_COMPLETE"
+            },
+            "predecessorCodes": [
+              "OP04"
+            ],
+            "requiredEquipmentType": null,
+            "clearanceRequired": true,
+            "parameters": [],
+            "ipcDefinitions": []
+          },
+          {
+            "operationCode": "OP06",
+            "operationName": "清场",
+            "sequenceNo": 6,
+            "requiredRole": "MES_PRODUCTION",
+            "completionRule": {
+              "kind": "EBR_COMPLETE"
+            },
+            "predecessorCodes": [
+              "OP05"
+            ],
+            "requiredEquipmentType": null,
+            "clearanceRequired": true,
+            "parameters": [],
+            "ipcDefinitions": []
+          }
+        ]
+      }
+    }
+  },
+  "unit": {
+    "id": "3",
+    "orgId": "1",
+    "createdBy": "11556",
+    "createdAt": "2026-10-07T10:52:37.653Z",
+    "updatedBy": "11556",
+    "updatedAt": "2026-10-07T10:52:37.653Z",
+    "unitCode": "ml",
+    "unitName": "毫升",
+    "dimension": "VOLUME",
+    "scale": 3,
+    "allowedActions": [
+      "UPDATE"
+    ]
+  }
+}

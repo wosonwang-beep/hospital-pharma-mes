@@ -2,16 +2,16 @@
 
 [![CI](https://github.com/wosonwang-beep/hospital-pharma-mes/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/wosonwang-beep/hospital-pharma-mes/actions/workflows/ci.yml)
 
-Hospital Pharmaceutical MES V2.0 is a modular-monolith foundation for hospital preparation manufacturing execution. This repository implements MES-001 through MES-012 and the first two backend IAM slices: managed employee login, Redis-backed sessions, role-based functional permissions, and administration APIs for current user-role and role-permission assignments.
+Hospital Pharmaceutical MES V2.0 is a modular monolith for hospital preparation manufacturing execution, with IAM, master data, WMS, production execution, quality inspection, QA release, and eBR interfaces and pages. Historical baseline acceptance and later supplements are tracked separately.
 
-Frontend IAM screens, complete GMP audit trails and electronic signatures, master-data behavior, workflows, and production execution are intentionally deferred.
+Current task status and remaining acceptance work are maintained only in [MES_TASKS.md](MES_TASKS.md). Read [AGENTS.md](AGENTS.md) and [MES development rules](docs/development/MES_DEV_RULES.md) before development. Implemented features do not imply complete current-system G5 acceptance; approved bounded supplements govern audit and other behavior.
 
 ## Technology baseline
 
 - Java 21, Maven 3.9+, Spring Boot 3.x
 - Spring Security, MyBatis-Plus, MariaDB, Flyway, Redis, MinIO Java SDK, springdoc/OpenAPI
 - Vue 3, Vite, TypeScript, Ant Design Vue, Pinia, Vue Router, Axios, ECharts
-- Docker Compose for local MariaDB, Redis, and licensed MinIO AIStor
+- Native local MariaDB and Redis for development; hosted CI retains its service containers
 
 ## Quick start
 
@@ -24,10 +24,10 @@ Prerequisites: Java 21, Maven 3.9+, Node.js 22+, npm, and optionally Docker Comp
 
 Useful endpoints:
 
-- Foundation status: `http://localhost:8080/api/v1/foundation/status`
-- OpenAPI: `http://localhost:8080/v3/api-docs`
-- Swagger UI: `http://localhost:8080/swagger-ui.html`
-- Health: `http://localhost:8080/actuator/health`
+- Foundation status: `http://localhost:8086/api/v1/foundation/status`
+- OpenAPI: `http://localhost:8086/v3/api-docs`
+- Swagger UI: `http://localhost:8086/swagger-ui.html`
+- Health: `http://localhost:8086/actuator/health`
 - Frontend: `http://localhost:5173`
 
 ## Verification

@@ -19,6 +19,8 @@ Approved 2026-11-02 global interaction: [MES_GLOBAL_UX_INTERACTION_20261102_APPR
 
 ## T1 — Query / List
 
+Current validation scope: user-approved [desktop-only MES,2026-12-04](../development/decisions/MES_DESKTOP_ONLY_SCOPE_20261204_APPROVED.md). T1–T6 remain unchanged; default verification is desktop1440/1280, with no mobile-layout acceptance requirement.
+
 Approved menu-specific supplement2026-10-10: [DCP-MENU-CONFIGURATION-001](../development/DCP-MENU-CONFIGURATION-001-APPROVED.md), frozen T1 menu list and T2 full-page complex configuration; only this page overrides prior simple-edit modal. View route remains read-only; other templates/fields unchanged.
 
 Use for: Material, Supplier, Equipment, Production Order, Main Batch, QC lists, WMS lists.

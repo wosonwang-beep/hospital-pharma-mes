@@ -110,6 +110,8 @@
 #app :is(.master-native-input,.ant-input,.ant-input-affix-wrapper,.ant-select-selector) { border-radius: 6px !important; border-color: var(--mes-ui-control-border); font-size: 14px; color: var(--mes-ui-text); }
 #app .master-native-input { min-height: var(--mes-ui-control-height); margin-top: 0; }
 #app .master-native-input:focus { outline: 2px solid #91caff; outline-offset: 1px; border-color: var(--mes-ui-primary); box-shadow: none; }
+/* Ant Select owns its border/padding on .ant-select-selector, never its wrapper. */
+.master-select-control { width: 100%; min-width: 0; }
 #app .form-field-label { font-size: 14px; color: var(--mes-ui-secondary); }
 #app .master-read-value { color: var(--mes-ui-text); }
 #app .ant-table { color: var(--mes-ui-text); font-size: 14px; }
