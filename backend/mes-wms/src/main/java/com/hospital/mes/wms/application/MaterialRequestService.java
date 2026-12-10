@@ -23,6 +23,7 @@ public class MaterialRequestService {
  private final WmsStore db; private final IssueReturnMapper returns; private final WmsViews views;
  private final MasterMutation mutations; private final MasterQueryService units; private final ObjectMapper json;
  private final CurrentPlatformContextResolver actors; private final ObjectProvider<WmsProductionContextPort> production;
+ @org.springframework.beans.factory.annotation.Autowired(required=false) private com.hospital.mes.audit.numbering.BusinessNumberService businessNumbers;
  public MaterialRequestService(MaterialRequestMapper mapper,MaterialRequestItemMapper itemMapper,WmsStore db,IssueReturnMapper returns,WmsViews views,MasterMutation mutations,MasterQueryService units,ObjectMapper json,CurrentPlatformContextResolver actors,ObjectProvider<WmsProductionContextPort> production){
   this.mapper=mapper;this.itemMapper=itemMapper;this.db=db;this.returns=returns;this.views=views;this.mutations=mutations;this.units=units;this.json=json;this.actors=actors;this.production=production;
   roots=new ScopedStore<>(mapper,List.of("request_no"),Map.of());lines=new ScopedStore<>(itemMapper,List.of(),Map.of());
@@ -37,7 +38,8 @@ public class MaterialRequestService {
   fields(body,"requestNo","mainBatchId","reason","items");var c=mutations.context("wms:request:create");String why=text(body,"reason",1000);
   return mutations.execute(c,"MaterialRequest:CREATE",key,body,()->{
    long batch=id(body,"mainBatchId");active(port().lockBatch(c.organizationId(),batch));var fact=batchFact(c.organizationId(),batch);
-   var root=new MaterialRequestEntity();root.setMainBatchId(batch);root.setProcessSnapshotId(id(fact,"processSnapshotId"));root.setRequestNo(text(body,"requestNo",80));root.setStatus("DRAFT");roots.insert(root,c.organizationId(),c.actorId());
+   String number=(body.hasNonNull("requestNo")&&!body.path("requestNo").asText("").isBlank())?text(body,"requestNo",80):(businessNumbers!=null?businessNumbers.next(c,com.hospital.mes.audit.numbering.BusinessDocumentType.MATERIAL_REQUEST):text(body,"requestNo",80));
+   var root=new MaterialRequestEntity();root.setMainBatchId(batch);root.setProcessSnapshotId(id(fact,"processSnapshotId"));root.setRequestNo(number);root.setStatus("DRAFT");roots.insert(root,c.organizationId(),c.actorId());
    writeItems(c,root,body,false);mutations.auditSnapshot(c,"MaterialRequest:CREATE","MaterialRequest",root.getId(),null,view(root),why,key);return root;
   },e->view((MaterialRequestEntity)e),201);
  }

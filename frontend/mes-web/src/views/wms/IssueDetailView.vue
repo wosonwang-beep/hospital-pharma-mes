@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import {ref,computed,watch} from 'vue'
+import {ref,computed,watch,onBeforeUnmount} from 'vue'
 import {useRoute,useRouter,onBeforeRouteLeave} from 'vue-router'
-import {PlusOutlined} from '@ant-design/icons-vue'
-import {api} from '../../api/http'
+import {api,type Page} from '../../api/http'
 import {useControlledRequest} from '../../api/controlled'
 import {useAuthStore} from '../../stores/auth'
 import IncomingReferencePicker from '../quality/IncomingReferencePicker.vue'
@@ -11,7 +10,29 @@ import MaterialRequestPicker from './MaterialRequestPicker.vue'
 import ProcessLookup from '../process/ProcessLookup.vue'
 import {frozenPrescriptionItems} from '../production/frozenPrescription'
 
-interface Item{materialRequestItemId?:string;materialName?:string;id?:string;materialLotId:string;formulaItemId:string;issuedQty:string;unitId:string}
+interface Item{
+  materialRequestItemId?:string
+  materialId?:string
+  materialName?:string
+  requestedQty?:string
+  alreadyIssuedQty?:string
+  remainingQty?:string
+  unitName?:string
+  id?:string
+  materialLotId:string
+  formulaItemId:string
+  issuedQty:string
+  unitId:string
+}
+interface EligibleLot{
+  lotId:string
+  lotNo:string
+  expiryDate:string
+  locationSummary:string
+  availableQty:string
+  unitName:string
+  reservedForBatch:string
+}
 interface Issue{materialRequestId?:string;materialRequestNo?:string;batchNo?:string;productName?:string;id:string;mainBatchId:string;issueNo:string;status:string;versionNo:number;issuedAt?:string;items:Item[];returns:Array<{id:string;issueItemId:string;quantity:string;unitId:string;reason:string;returnedBy:string;returnedAt:string}>}
 
 const route=useRoute(),router=useRouter(),auth=useAuthStore(),request=useControlledRequest(),{error,conflict,busy}=request,record=ref<Issue|null>(null),mainBatchId=ref(''),issueNo=ref(''),items=ref<Item[]>([]),reason=ref(''),returnOpen=ref(false),returnItemId=ref(''),returnQuantity=ref(''),returnUnitId=ref(''),baseline=ref(''),materialRequestId=ref(''),linkedRequest=ref<Record<string,any>|null>(null)
@@ -19,59 +40,131 @@ const requestPending=ref(false)
 const batchContext=ref<Record<string,any>>({}),formulaItems=computed(()=>frozenPrescriptionItems(batchContext.value))
 const productSpec=computed(()=>String(batchContext.value?.productSpecification??batchContext.value?.processSnapshot?.snapshot?.product?.specification??batchContext.value?.processSnapshot?.snapshot?.product?.spec??'—')||'—')
 const productionLotNo=computed(()=>String(record.value?.batchNo??linkedRequest.value?.batchNo??batchContext.value?.batchNo??'—')||'—')
-let batchTicket=0
-watch(mainBatchId,async id=>{const ticket=++batchTicket;batchContext.value={};if(!id||!auth.can('production:batch:view'))return;try{const row=await api<Record<string,unknown>>({url:`/main-batches/${id}`});if(ticket===batchTicket)batchContext.value=row}catch{/* Preserve the bound reference if upstream read is unavailable. */}})
+
+const reservations=ref<Array<Record<string,any>>>([])
+const eligibleLotsByMaterial=ref<Record<string,EligibleLot[]>>({})
+let batchTicket=0,lotTicket=0
+
+watch(mainBatchId,async id=>{
+  const ticket=++batchTicket
+  batchContext.value={};reservations.value=[]
+  if(!id)return
+  if(auth.can('production:batch:view')){
+    try{const row=await api<Record<string,unknown>>({url:`/main-batches/${id}`});if(ticket===batchTicket)batchContext.value=row}catch{/* Preserve bound reference */}
+  }
+  if(auth.can('wms:reservation:view')){
+    try{const rows=await api<Array<Record<string,any>>>({url:`/main-batches/${id}/reservations`});if(ticket===batchTicket)reservations.value=Array.isArray(rows)?rows:[]}catch{/* Optional reservation hint */}
+  }
+})
+onBeforeUnmount(()=>{batchTicket++;lotTicket++})
+
 const create=computed(()=>route.meta.mode==='create'),edit=computed(()=>create.value||route.meta.mode==='edit'),editable=computed(()=>edit.value&&(!record.value||record.value.status==='DRAFT')&&!busy.value&&!conflict.value)
 function formatQty(value:unknown){const n=Number(value);return Number.isFinite(n)?new Intl.NumberFormat('zh-CN',{maximumFractionDigits:6}).format(n):String(value??'—')}
 const blank=():Item=>({materialLotId:'',formulaItemId:'',issuedQty:'',unitId:''})
 const isFilled=(item:Item)=>Boolean(item.id||item.materialLotId||item.formulaItemId||item.issuedQty||item.unitId||item.materialRequestItemId)
 const visibleItems=computed(()=>items.value.map((item,index)=>({item,index})).filter(({item})=>isFilled(item)))
+
+function materialIdFor(item:Item){
+  if(item.materialId)return String(item.materialId)
+  const hit=formulaItems.value.find(f=>String(f.formulaItemId)===String(item.formulaItemId))
+  return hit?.materialId?String(hit.materialId):''
+}
+function formulaSpec(item:Item){
+  const mid=materialIdFor(item)
+  const mats=Array.isArray(batchContext.value?.processSnapshot?.snapshot?.materials)?batchContext.value.processSnapshot.snapshot.materials:[]
+  const mat=mid?mats.find((m:Record<string,any>)=>String(m.id??m.materialId)===mid):undefined
+  return String(mat?.specification??mat?.packSpec??'—')||'—'
+}
 function formulaName(item:Item){
   if(item.materialName)return item.materialName
   const hit=formulaItems.value.find(f=>String(f.formulaItemId)===String(item.formulaItemId))
-  return hit?.materialName?String(hit.materialName):item.formulaItemId?`处方明细 #${item.formulaItemId}`:'—'
+  return hit?.materialName?String(hit.materialName):item.formulaItemId?`物料 #${item.formulaItemId}`:'—'
 }
+
+async function loadEligibleLotsForMaterials(materialIds:string[],batchId:string){
+  const ticket=++lotTicket
+  const unique=[...new Set(materialIds.filter(Boolean))]
+  if(!unique.length||!auth.can('wms:inventory:view'))return
+  let resRows=reservations.value
+  if(batchId&&!resRows.length&&auth.can('wms:reservation:view')){
+    try{resRows=await api<Array<Record<string,any>>>({url:`/main-batches/${batchId}/reservations`});if(ticket===lotTicket)reservations.value=resRows}catch{resRows=[]}
+  }
+  const map:Record<string,EligibleLot[]>={}
+  await Promise.all(unique.map(async mid=>{
+    try{
+      const [invPage,lotPage]=await Promise.all([
+        api<Page<Record<string,any>>>({url:'/wms/inventory',params:{materialId:mid,qualityStatus:'RELEASED',inventoryStatus:'AVAILABLE',page:0,size:100}}),
+        api<Page<Record<string,any>>>({url:'/wms/material-lots',params:{materialId:mid,qualityStatus:'RELEASED',inventoryStatus:'AVAILABLE',page:0,size:100}}),
+      ])
+      const expiryByLot=new Map<string,string>()
+      for(const l of lotPage.items??[])expiryByLot.set(String(l.id),String(l.expiryDate??''))
+      const options:EligibleLot[]=(invPage.items??[])
+        .filter(row=>Number(row.onHandQty)>0)
+        .map(row=>{
+          const lid=String(row.materialLotId)
+          const reserved=resRows
+            .filter(r=>String(r.materialLotId)===lid&&r.status==='ACTIVE')
+            .reduce((sum,r)=>sum+Number(r.reservedQty||0),0)
+          const locs=(row.locationBalances??[]).map((b:Record<string,any>)=>`${b.warehouseName}/${b.locationName}`).join('、')||'—'
+          return {
+            lotId:lid,
+            lotNo:String(row.lotNo??lid),
+            expiryDate:expiryByLot.get(lid)||'—',
+            locationSummary:locs,
+            availableQty:formatQty(row.availableQty),
+            unitName:String(row.unitName??''),
+            reservedForBatch:reserved>0?formatQty(reserved):'0',
+          }
+        })
+        .sort((a,b)=>{
+          const ra=Number(a.reservedForBatch)>0?0:1,rb=Number(b.reservedForBatch)>0?0:1
+          if(ra!==rb)return ra-rb
+          return (a.expiryDate==='—'?'9999':a.expiryDate).localeCompare(b.expiryDate==='—'?'9999':b.expiryDate)
+        })
+      map[mid]=options
+    }catch{map[mid]=[]}
+  }))
+  if(ticket===lotTicket)eligibleLotsByMaterial.value={...eligibleLotsByMaterial.value,...map}
+}
+
+function lotSummaryFor(item:Item){
+  const mid=materialIdFor(item)
+  const hit=(eligibleLotsByMaterial.value[mid]??[]).find(l=>l.lotId===String(item.materialLotId))
+  if(!hit)return ''
+  return `${hit.locationSummary} · 效期 ${hit.expiryDate}${Number(hit.reservedForBatch)>0?` · 本批已预留 ${hit.reservedForBatch}`:''} · 可用 ${hit.availableQty} ${hit.unitName}`
+}
+
 function state(){return JSON.stringify({materialRequestId:materialRequestId.value,mainBatchId:mainBatchId.value,issueNo:issueNo.value,items:items.value})}
 
 const lineModalOpen=ref(false),editingIndex=ref(-1),lineModalErrors=ref<string[]>([]),removeIndex=ref<number|null>(null)
 const lineDraft=ref<Item>(blank())
-function openAddLine(){
-  if(!editable.value)return
-  editingIndex.value=-1;lineModalErrors.value=[]
-  if(materialRequestId.value){
-    const line=linkedRequest.value?.items.find((i:Record<string,any>)=>!/^0(?:\.0+)?$/.test(String(i.remainingQty)))
-    lineDraft.value=line?{materialRequestItemId:line.id,materialName:line.materialName,materialLotId:'',formulaItemId:line.formulaItemId,issuedQty:'',unitId:line.unitId}:blank()
-  }else{
-    lineDraft.value=blank()
-  }
-  lineModalOpen.value=true
-}
+const draftEligibleLots=computed(()=>{
+  const mid=materialIdFor(lineDraft.value)
+  return mid?(eligibleLotsByMaterial.value[mid]??[]):[]
+})
+
 function openEditLine(index:number){
   if(!editable.value)return
   const target=items.value[index];if(!target)return
-  editingIndex.value=index;lineModalErrors.value=[];lineDraft.value={...target};lineModalOpen.value=true
+  editingIndex.value=index;lineModalErrors.value=[];lineDraft.value={...target}
+  const mid=materialIdFor(target)
+  if(mid&&!eligibleLotsByMaterial.value[mid])void loadEligibleLotsForMaterials([mid],mainBatchId.value)
+  lineModalOpen.value=true
 }
-function selectRequestLine(item:Item){
-  const line=linkedRequest.value?.items.find((i:Record<string,any>)=>i.id===item.materialRequestItemId)
-  if(line){item.formulaItemId=line.formulaItemId;item.materialName=line.materialName;item.unitId=line.unitId;item.materialLotId='';item.issuedQty=''}
+function onDraftLotChange(lotId:string){
+  lineDraft.value.materialLotId=lotId
+  if(!lineDraft.value.issuedQty&&lineDraft.value.remainingQty)lineDraft.value.issuedQty=lineDraft.value.remainingQty
 }
 function confirmLineModal(){
   const d=lineDraft.value,errs:string[]=[]
-  if(!d.formulaItemId)errs.push('请选择处方明细')
-  if(!d.materialLotId)errs.push('请选择物料批次')
-  if(!/^\d{1,12}(\.\d{1,6})?$/.test(String(d.issuedQty??''))||Number(d.issuedQty)<=0)errs.push('出库数量必须大于 0，最多 6 位小数')
+  if(!d.formulaItemId)errs.push('缺少物料信息')
+  if(!d.materialLotId)errs.push('请选择已放行可用的物料批次')
+  if(!/^\d{1,12}(\.\d{1,6})?$/.test(String(d.issuedQty??''))||Number(d.issuedQty)<=0)errs.push('本次出库量必须大于 0，最多 6 位小数')
+  if(d.remainingQty&&Number(d.issuedQty)>Number(d.remainingQty))errs.push(`本次出库量不能超过剩余待发量（${formatQty(d.remainingQty)}）`)
   if(!d.unitId)errs.push('请选择出库单位')
   lineModalErrors.value=errs
   if(errs.length)return
-  const hit=formulaItems.value.find(f=>String(f.formulaItemId)===String(d.formulaItemId))
-  const committed:Item={...d,materialName:d.materialName||(hit?.materialName?String(hit.materialName):undefined)}
-  if(editingIndex.value<0){
-    const emptyIdx=items.value.findIndex(r=>!isFilled(r))
-    if(emptyIdx>=0)items.value[emptyIdx]=committed
-    else items.value.push(committed)
-  }else{
-    items.value[editingIndex.value]=committed
-  }
+  items.value[editingIndex.value]={...d}
   lineModalOpen.value=false
 }
 function splitAllocation(index:number){
@@ -88,7 +181,22 @@ function confirmRemoveLine(){
   removeIndex.value=null
 }
 
-async function load(){request.clear();requestPending.value=false;busy.value=true;try{if(create.value){record.value=null;materialRequestId.value=String(route.query.materialRequestId??'');items.value=[blank()]}else{record.value=await api<Issue>({url:`/material-issues/${route.params.id}`});materialRequestId.value=record.value.materialRequestId??'';mainBatchId.value=record.value.mainBatchId;issueNo.value=record.value.issueNo;items.value=record.value.items.map(i=>({...i}))}if(create.value&&materialRequestId.value)chooseRequest(await api({url:`/material-requests/${materialRequestId.value}`}));baseline.value=state()}catch(e){await request.failure(e)}finally{busy.value=false}}
+async function load(){
+  request.clear();requestPending.value=false;busy.value=true
+  try{
+    if(create.value){
+      record.value=null;materialRequestId.value=String(route.query.materialRequestId??'');issueNo.value='';items.value=[blank()]
+    }else{
+      record.value=await api<Issue>({url:`/material-issues/${route.params.id}`})
+      materialRequestId.value=record.value.materialRequestId??''
+      mainBatchId.value=record.value.mainBatchId
+      issueNo.value=record.value.issueNo
+      items.value=record.value.items.map(i=>({...i}))
+    }
+    if(create.value&&materialRequestId.value)chooseRequest(await api({url:`/material-requests/${materialRequestId.value}`}))
+    baseline.value=state()
+  }catch(e){await request.failure(e)}finally{busy.value=false}
+}
 const reloaded=ref(false)
 async function reloadConflict(){if(request.busy.value)return;const path=route.fullPath,draft=JSON.parse(JSON.stringify({materialRequestId:materialRequestId.value,mainBatchId:mainBatchId.value,issueNo:issueNo.value,items:items.value,reason:reason.value,returnOpen:returnOpen.value,returnItemId:returnItemId.value,returnQuantity:returnQuantity.value,returnUnitId:returnUnitId.value}));reloaded.value=false;await load();if(route.fullPath!==path)return;materialRequestId.value=draft.materialRequestId;mainBatchId.value=draft.mainBatchId;issueNo.value=draft.issueNo;items.value=draft.items;reason.value=draft.reason;returnOpen.value=draft.returnOpen;returnItemId.value=draft.returnItemId;returnQuantity.value=draft.returnQuantity;returnUnitId.value=draft.returnUnitId;reloaded.value=!request.error.value;request.conflict.value=true}
 function acknowledgeConflict(){if(reloaded.value&&!request.busy.value){request.clear();reloaded.value=false}}
@@ -97,18 +205,42 @@ async function save(action=''){
   busy.value=true;error.value=''
   try{
     if(action&&!reason.value.trim())throw Error('请填写操作原因')
-    const effectiveReason=reason.value.trim()||(create.value?'新增出库单':'编辑出库单')
-    const submittedLines=items.value.filter(isFilled)
-    if(!action&&!submittedLines.length)throw Error('请至少添加一条出库明细')
+    if(create.value&&!action&&!materialRequestId.value)throw Error('请先选择已提交的领料申请单')
+    const effectiveReason=reason.value.trim()||(create.value?'按领料申请创建出库单':'编辑出库单')
+    const allocatedLines=items.value.filter(i=>Boolean(i.materialLotId&&Number(i.issuedQty)>0))
+    if(!action&&!allocatedLines.length)throw Error('请至少为一条需求物料完成配批并填写本次出库量')
     const r=record.value
-    const body=action==='confirm'?{versionNo:r!.versionNo,reason:reason.value}:action==='returns'?{versionNo:r!.versionNo,reason:reason.value,items:[{issueItemId:returnItemId.value,quantity:returnQuantity.value,unitId:returnUnitId.value}]}:{...(materialRequestId.value?{materialRequestId:materialRequestId.value}:{}),mainBatchId:mainBatchId.value,issueNo:issueNo.value,items:submittedLines.map(({materialLotId,formulaItemId,issuedQty,unitId,materialRequestItemId})=>({materialLotId,formulaItemId,issuedQty,unitId,...(materialRequestItemId?{materialRequestItemId}:{})})),reason:effectiveReason,...(r?{versionNo:r.versionNo}:{})}
+    const body=action==='confirm'
+      ?{versionNo:r!.versionNo,reason:reason.value}
+      :action==='returns'
+        ?{versionNo:r!.versionNo,reason:reason.value,items:[{issueItemId:returnItemId.value,quantity:returnQuantity.value,unitId:returnUnitId.value}]}
+        :{...(materialRequestId.value?{materialRequestId:materialRequestId.value}:{}),mainBatchId:mainBatchId.value,...(issueNo.value.trim()?{issueNo:issueNo.value.trim()}:{}),items:allocatedLines.map(({materialLotId,formulaItemId,issuedQty,unitId,materialRequestItemId})=>({materialLotId,formulaItemId,issuedQty,unitId,...(materialRequestItemId?{materialRequestItemId}:{})})),reason:effectiveReason,...(r?{versionNo:r.versionNo}:{})}
     const result=await request.mutate<Issue>(r?`/material-issues/${r.id}${action?'/'+action:''}`:'/material-issues',r&&!action?'PUT':'POST',body,r?.versionNo)
     baseline.value=state();returnOpen.value=false;reason.value=''
     await router.replace({path:`/wms/issues/${result.id}`,query:route.query})
     await load()
   }catch(e){await request.failure(e)}finally{busy.value=false}
 }
-function chooseRequest(r:Record<string,any>){linkedRequest.value=r;materialRequestId.value=r.id;mainBatchId.value=r.mainBatchId;items.value=r.items.filter((i:Record<string,any>)=>!/^0(?:\.0+)?$/.test(String(i.remainingQty))).map((i:Record<string,any>)=>({materialRequestItemId:i.id,materialName:i.materialName,materialLotId:'',formulaItemId:i.formulaItemId,issuedQty:i.remainingQty,unitId:i.unitId}))}
+function chooseRequest(r:Record<string,any>){
+  linkedRequest.value=r
+  materialRequestId.value=r.id
+  mainBatchId.value=r.mainBatchId
+  const pending=(r.items??[]).filter((i:Record<string,any>)=>!/^0(?:\.0+)?$/.test(String(i.remainingQty)))
+  items.value=pending.map((i:Record<string,any>)=>({
+    materialRequestItemId:i.id,
+    materialId:String(i.materialId??''),
+    materialName:i.materialName,
+    requestedQty:String(i.requestedQty??''),
+    alreadyIssuedQty:String(i.issuedQty??'0'),
+    remainingQty:String(i.remainingQty??''),
+    unitName:String(i.unitName??''),
+    materialLotId:'',
+    formulaItemId:i.formulaItemId,
+    issuedQty:'',
+    unitId:i.unitId,
+  }))
+  void loadEligibleLotsForMaterials(pending.map((i:Record<string,any>)=>String(i.materialId??'')),r.mainBatchId)
+}
 watch(materialRequestId,id=>{if(!id&&create.value){if(linkedRequest.value)mainBatchId.value='';linkedRequest.value=null;items.value=[blank()]}})
 watch(returnItemId,id=>{returnUnitId.value=record.value?.items.find(i=>i.id===id)?.unitId??''})
 onBeforeRouteLeave(()=>!edit.value||baseline.value===state()||window.confirm('离开将放弃未保存的出库输入，是否继续？'))
@@ -138,49 +270,54 @@ watch(()=>route.fullPath,load,{immediate:true})
       </template>
     </a-alert>
 
-    <a-card title="出库信息" class="form-section">
+    <a-card :title="create?'出库信息（先选领料申请，再逐项配批出库）':'出库信息'" class="form-section">
       <div class="master-form">
         <label><span class="form-field-label">领料申请</span><MaterialRequestPicker v-if="editable&&!record" v-model="materialRequestId" :key="route.fullPath" @selected="chooseRequest" @pending="requestPending=$event"/><span v-else class="master-read-value">{{record?.materialRequestNo||linkedRequest?.requestNo||'历史兼容记录：未关联申请'}}</span></label>
-        <label><span class="form-field-label">出库单号</span><input v-if="editable" v-model="issueNo" class="master-native-input" aria-label="出库单号"/><span v-else class="master-read-value">{{issueNo||'—'}}</span></label>
-        <label><span class="form-field-label">生产指令</span><ReadReference v-if="!editable||record||materialRequestId" field="mainBatchId" :value="mainBatchId" :name="record?.batchNo||linkedRequest?.batchNo"/><input v-else-if="!auth.can('production:batch:view')" v-model="mainBatchId" aria-label="生产指令" class="master-native-input"/><IncomingReferencePicker v-else v-model="mainBatchId" field="mainBatchId" :context="{}" required/></label>
+        <label><span class="form-field-label">出库单号</span><span v-if="create" class="master-read-value wms-auto-no">保存时按日流水自动生成（YYYYMMDD0001）</span><span v-else class="master-read-value">{{issueNo||'—'}}</span></label>
+        <label><span class="form-field-label">生产指令</span><ReadReference v-if="mainBatchId" field="mainBatchId" :value="mainBatchId" :name="record?.batchNo||linkedRequest?.batchNo"/><span v-else class="master-read-value">请先选择领料申请</span></label>
         <label><span class="form-field-label">生产批号</span><span class="master-read-value">{{productionLotNo}}</span></label>
-        <label><span class="form-field-label">产品</span><span class="master-read-value">{{record?.productName||linkedRequest?.productName||batchContext?.productName||'由生产指令确定'}}</span></label>
+        <label><span class="form-field-label">产品</span><span class="master-read-value">{{record?.productName||linkedRequest?.productName||batchContext?.productName||'由领料申请带出'}}</span></label>
         <label><span class="form-field-label">产品规格</span><span class="master-read-value">{{productSpec}}</span></label>
       </div>
     </a-card>
 
-    <a-card :title="edit?`出库明细（${visibleItems.length} 项）`:'出库明细'" class="form-section issue-items">
-      <template #extra>
-        <a-button v-if="editable" type="primary" @click="openAddLine"><PlusOutlined/> {{materialRequestId?'添加申请明细分配':'添加出库明细'}}</a-button>
-      </template>
+    <a-card :title="edit?`出库配批明细（${visibleItems.length} 项）`:'出库明细'" class="form-section issue-items">
       <div v-if="edit" class="table-scroll">
         <table class="wms-t2-table">
-          <thead><tr><th>序号</th><th>处方明细</th><th>物料批次</th><th>出库数量</th><th>单位</th><th>操作</th></tr></thead>
+          <thead><tr><th>序号</th><th>物料名称 / 规格</th><th>申请量</th><th>已发 / 待发量</th><th>分配物料批次与库位效期</th><th>本次出库量</th><th>单位</th><th>操作</th></tr></thead>
           <tbody>
             <tr v-for="({item,index},rowIdx) in visibleItems" :key="item.id||index">
               <td>{{rowIdx+1}}</td>
-              <td><b>{{formulaName(item)}}</b></td>
-              <td><ReadReference v-if="item.materialLotId" field="materialLotId" :value="item.materialLotId"/><span v-else class="wms-muted">待选批次</span></td>
-              <td class="num">{{item.issuedQty?formatQty(item.issuedQty):'—'}}</td>
-              <td><ReadReference v-if="item.unitId" field="unitId" :value="item.unitId"/><span v-else>—</span></td>
+              <td><b>{{formulaName(item)}}</b><small class="sub-line">{{formulaSpec(item)}}</small></td>
+              <td class="num">{{item.requestedQty?formatQty(item.requestedQty):'—'}}</td>
+              <td class="num">{{item.alreadyIssuedQty?formatQty(item.alreadyIssuedQty):'0'}} / <b class="remain-num">{{item.remainingQty?formatQty(item.remainingQty):'—'}}</b></td>
+              <td>
+                <template v-if="item.materialLotId">
+                  <ReadReference field="materialLotId" :value="item.materialLotId"/>
+                  <small v-if="lotSummaryFor(item)" class="sub-line">{{lotSummaryFor(item)}}</small>
+                </template>
+                <a-tag v-else color="orange">待仓管配批</a-tag>
+              </td>
+              <td class="num"><b>{{item.issuedQty?formatQty(item.issuedQty):'—'}}</b></td>
+              <td><ReadReference v-if="item.unitId" field="unitId" :value="item.unitId" :name="item.unitName"/><span v-else>—</span></td>
               <td class="ops">
-                <a-button type="link" :disabled="!editable" @click="openEditLine(index)">编辑</a-button>
+                <a-button type="link" :disabled="!editable" @click="openEditLine(index)">{{item.materialLotId?'修改配批':'配批出库'}}</a-button>
                 <a-button v-if="create&&editable&&materialRequestId" type="link" @click="splitAllocation(index)">拆分批次</a-button>
-                <a-button v-if="!item.id" type="link" danger :disabled="!editable" @click="removeIndex=index">移除</a-button>
-                <span v-else class="wms-muted">已保留</span>
+                <a-button v-if="!item.id&&items.length>1" type="link" danger :disabled="!editable" @click="removeIndex=index">移除</a-button>
               </td>
             </tr>
-            <tr v-if="!visibleItems.length"><td colspan="6" class="wms-empty">暂无出库明细，请点击右上角「添加出库明细」在居中弹窗中录入</td></tr>
+            <tr v-if="!visibleItems.length"><td colspan="8" class="wms-empty">请先在上方选择一张「已提交 / 部分出库」的领料申请单，系统将自动带出待发物料清单</td></tr>
           </tbody>
         </table>
       </div>
       <div v-else class="table-scroll">
         <table class="wms-t2-table">
-          <thead><tr><th>序号</th><th>处方明细</th><th>物料批次</th><th>出库数量</th><th>单位</th></tr></thead>
+          <thead><tr><th>序号</th><th>物料名称</th><th>规格</th><th>物料批次</th><th>出库数量</th><th>单位</th></tr></thead>
           <tbody>
             <tr v-for="(item,index) in items" :key="item.id||index">
               <td>{{index+1}}</td>
               <td><b>{{formulaName(item)}}</b></td>
+              <td>{{formulaSpec(item)}}</td>
               <td><ReadReference field="materialLotId" :value="item.materialLotId"/></td>
               <td class="num">{{formatQty(item.issuedQty)}}</td>
               <td><ReadReference field="unitId" :value="item.unitId"/></td>
@@ -197,7 +334,7 @@ watch(()=>route.fullPath,load,{immediate:true})
     </a-card>
 
     <footer v-if="edit" class="t2-form-actions">
-      <a-button type="primary" :disabled="!editable||requestPending" :loading="busy" @click="save()">保存出库单</a-button>
+      <a-button type="primary" :disabled="!editable||requestPending||(create&&!materialRequestId)" :loading="busy" @click="save()">保存出库单</a-button>
       <a-button @click="router.push({path:'/wms/issues',query:route.query})">取消</a-button>
     </footer>
 
@@ -218,23 +355,23 @@ watch(()=>route.fullPath,load,{immediate:true})
       </div>
     </a-card>
 
-    <a-modal v-model:open="lineModalOpen" centered :width="620" :mask-closable="false" :title="editingIndex<0?'添加出库明细':'编辑出库明细'">
+    <a-modal v-model:open="lineModalOpen" centered :width="680" :mask-closable="false" title="配批并填写出库信息">
       <a-alert v-if="lineModalErrors.length" type="error" show-icon style="margin-bottom:12px" :message="`请修正 ${lineModalErrors.length} 项校验错误`" :description="lineModalErrors.join('；')"/>
       <div class="master-form modal-form-single">
-        <label>
-          <span class="form-field-label">处方明细</span>
-          <select v-if="create&&editable&&materialRequestId" v-model="lineDraft.materialRequestItemId" class="master-native-input" aria-label="弹窗申请明细" @change="selectRequestLine(lineDraft)"><option v-for="line in linkedRequest?.items" :key="line.id" :value="line.id">{{line.materialName}} · 剩余 {{line.remainingQty}} {{line.unitName}}</option></select>
-          <span v-else-if="lineDraft.id||materialRequestId" class="master-read-value">{{formulaName(lineDraft)}}</span>
-          <input v-else-if="!auth.can('production:batch:view')" v-model="lineDraft.formulaItemId" aria-label="弹窗处方明细" class="master-native-input"/>
-          <IncomingReferencePicker v-else v-model="lineDraft.formulaItemId" field="formulaItemId" input-label="弹窗处方明细" :context="{formulaItems}" required/>
-        </label>
+        <label><span class="form-field-label">物料名称</span><span class="master-read-value"><b>{{formulaName(lineDraft)}}</b>（规格：{{formulaSpec(lineDraft)}}）</span></label>
+        <label v-if="lineDraft.requestedQty"><span class="form-field-label">领料需求</span><span class="master-read-value">申请 {{formatQty(lineDraft.requestedQty)}} · 已发 {{formatQty(lineDraft.alreadyIssuedQty||'0')}} · <b class="remain-num">剩余待发 {{formatQty(lineDraft.remainingQty)}}</b></span></label>
         <label>
           <span class="form-field-label">物料批次</span>
-          <input v-if="!auth.can('wms:inventory:view')" v-model="lineDraft.materialLotId" aria-label="弹窗物料批次" class="master-native-input"/>
-          <IncomingReferencePicker v-else v-model="lineDraft.materialLotId" field="materialLotId" input-label="弹窗物料批次" :context="{}" required/>
+          <a-select v-if="draftEligibleLots.length" :value="lineDraft.materialLotId||undefined" aria-label="物料批次" show-search option-filter-prop="label" placeholder="仅展示本物料已放行可用批次（近效期优先）" @change="onDraftLotChange">
+            <a-select-option v-for="l in draftEligibleLots" :key="l.lotId" :value="l.lotId" :label="`${l.lotNo} ${l.locationSummary}`">
+              {{l.lotNo}} ｜ 效期 {{l.expiryDate}} ｜ {{l.locationSummary}} ｜ 可用 {{l.availableQty}} {{l.unitName}}{{Number(l.reservedForBatch)>0?` ｜ 本批已预留 ${l.reservedForBatch}`:''}}
+            </a-select-option>
+          </a-select>
+          <IncomingReferencePicker v-else-if="auth.can('wms:inventory:view')" v-model="lineDraft.materialLotId" field="materialLotId" input-label="物料批次" :context="{}" required/>
+          <input v-else v-model="lineDraft.materialLotId" aria-label="物料批次" class="master-native-input"/>
         </label>
-        <label><span class="form-field-label">出库数量</span><input v-model="lineDraft.issuedQty" class="master-native-input" aria-label="弹窗出库数量" placeholder="大于 0，最多 6 位小数"/></label>
-        <label><span class="form-field-label">出库单位</span><ProcessLookup v-model="lineDraft.unitId" resource="units" label="弹窗出库单位"/></label>
+        <label><span class="form-field-label">本次出库量</span><input v-model="lineDraft.issuedQty" class="master-native-input" aria-label="本次出库量" :placeholder="lineDraft.remainingQty?`不超过剩余待发量 ${formatQty(lineDraft.remainingQty)}`:'大于 0，最多 6 位小数'"/></label>
+        <label><span class="form-field-label">出库单位</span><ProcessLookup v-model="lineDraft.unitId" resource="units" label="出库单位"/></label>
       </div>
       <template #footer>
         <a-button type="primary" @click="confirmLineModal">确定</a-button>
@@ -253,13 +390,16 @@ watch(()=>route.fullPath,load,{immediate:true})
 </template>
 
 <style scoped>
+.wms-auto-no{color:#64748b;font-style:italic}
 .wms-t2-table{width:100%;border-collapse:collapse}
-.wms-t2-table th,.wms-t2-table td{padding:11px 12px;border-bottom:1px solid #edf2f7;text-align:left;font-size:13px}
-.wms-t2-table th{background:#f7faff;color:#465e78;font-weight:600}
-.wms-t2-table .num{font-variant-numeric:tabular-nums}
-.wms-t2-table .ops{display:flex;gap:8px;align-items:center}
-.wms-muted{font-size:12px;color:#64748b}
+.wms-t2-table th,.wms-t2-table td{padding:11px 10px;border-bottom:1px solid #edf2f7;text-align:left;font-size:13px;vertical-align:middle}
+.wms-t2-table th{background:#f7faff;color:#465e78;font-weight:600;white-space:nowrap}
+.wms-t2-table .num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.wms-t2-table .ops{display:flex;gap:8px;align-items:center;white-space:nowrap}
+.sub-line{display:block;font-size:12px;color:#64748b;margin-top:2px}
+.remain-num{color:#0969da}
 .wms-empty{text-align:center;color:#64748b;padding:24px!important}
 .modal-form-single{grid-template-columns:1fr!important}
+.modal-form-single .master-read-value{text-align:left}
 .controlled-actions{display:flex;justify-content:flex-end;margin-top:16px}
 </style>
