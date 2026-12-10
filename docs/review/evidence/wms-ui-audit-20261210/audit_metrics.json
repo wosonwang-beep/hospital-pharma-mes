@@ -1,0 +1,1077 @@
+{
+  "capturedAt": "2026-12-10T02:29:06.557Z",
+  "discoveredIds": {
+    "receiptId": "1379",
+    "lotId": "6",
+    "requestId": null,
+    "issueId": "524"
+  },
+  "results": [
+    {
+      "key": "01_receipts_list",
+      "path": "/wms/receipts",
+      "viewport": "1440",
+      "screenshot": "D:\\codex\\_project\\gmp\\hospital-pharma-mes\\docs\\review\\evidence\\wms-ui-audit-20261210\\screenshots\\01_receipts_list_1440.png",
+      "metrics": {
+        "expectedTemplate": "T1",
+        "uiTemplate": "T1",
+        "docOverflow": 0,
+        "mainOverflow": 0,
+        "drawerCount": 0,
+        "h1": "原辅料收货记录",
+        "headerBackLink": false,
+        "headerSubtitle": "",
+        "splitLabelPairsCount": 0,
+        "splitLabelPairs": [],
+        "queryBtns": [
+          {
+            "text": "查询",
+            "left": 1210
+          }
+        ],
+        "actionBtns": [],
+        "smallTargetsCount": 3,
+        "smallTargets": [
+          {
+            "tag": "INPUT",
+            "text": "单号或关键字",
+            "w": 114,
+            "h": 22
+          },
+          {
+            "tag": "A",
+            "text": "1",
+            "w": 24,
+            "h": 24
+          },
+          {
+            "tag": "A",
+            "text": "2",
+            "w": 24,
+            "h": 24
+          }
+        ],
+        "unnamedControlsCount": 2,
+        "alerts": [],
+        "tableRows": 20
+      },
+      "networkErrors": [
+        {
+          "url": "http://127.0.0.1:5173/api/v1/auth/me",
+          "status": 401,
+          "pageUrl": "http://127.0.0.1:5173/wms/receipts"
+        }
+      ],
+      "consoleErrors": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+          "pageUrl": "http://127.0.0.1:5173/wms/receipts"
+        }
+      ],
+      "pageErrors": []
+    },
+    {
+      "key": "02_receipts_create",
+      "path": "/wms/receipts/create",
+      "viewport": "1440",
+      "screenshot": "D:\\codex\\_project\\gmp\\hospital-pharma-mes\\docs\\review\\evidence\\wms-ui-audit-20261210\\screenshots\\02_receipts_create_1440.png",
+      "metrics": {
+        "expectedTemplate": "T2",
+        "uiTemplate": "T2",
+        "docOverflow": 0,
+        "mainOverflow": 0,
+        "drawerCount": 0,
+        "h1": "新增原辅料收货单",
+        "headerBackLink": false,
+        "headerSubtitle": "",
+        "splitLabelPairsCount": 0,
+        "splitLabelPairs": [],
+        "queryBtns": [],
+        "actionBtns": [
+          {
+            "text": "保存草稿",
+            "left": 1235
+          },
+          {
+            "text": "取 消",
+            "left": 1331
+          }
+        ],
+        "smallTargetsCount": 0,
+        "smallTargets": [],
+        "unnamedControlsCount": 0,
+        "alerts": [],
+        "tableRows": 1
+      },
+      "networkErrors": [
+        {
+          "url": "http://127.0.0.1:5173/api/v1/auth/me",
+          "status": 401,
+          "pageUrl": "http://127.0.0.1:5173/wms/receipts/create"
+        }
+      ],
+      "consoleErrors": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+          "pageUrl": "http://127.0.0.1:5173/wms/receipts/create"
+        }
+      ],
+      "pageErrors": []
+    },
+    {
+      "key": "03_receipts_detail",
+      "path": "/wms/receipts/1379",
+      "viewport": "1440",
+      "screenshot": "D:\\codex\\_project\\gmp\\hospital-pharma-mes\\docs\\review\\evidence\\wms-ui-audit-20261210\\screenshots\\03_receipts_detail_1440.png",
+      "metrics": {
+        "expectedTemplate": "T3",
+        "uiTemplate": "T3",
+        "docOverflow": 0,
+        "mainOverflow": 0,
+        "drawerCount": 0,
+        "h1": "收货单详情",
+        "headerBackLink": true,
+        "headerSubtitle": "",
+        "splitLabelPairsCount": 0,
+        "splitLabelPairs": [],
+        "queryBtns": [],
+        "actionBtns": [],
+        "smallTargetsCount": 0,
+        "smallTargets": [],
+        "unnamedControlsCount": 0,
+        "alerts": [],
+        "tableRows": 2
+      },
+      "networkErrors": [
+        {
+          "url": "http://127.0.0.1:5173/api/v1/auth/me",
+          "status": 401,
+          "pageUrl": "http://127.0.0.1:5173/wms/receipts/1379"
+        }
+      ],
+      "consoleErrors": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+          "pageUrl": "http://127.0.0.1:5173/wms/receipts/1379"
+        }
+      ],
+      "pageErrors": []
+    },
+    {
+      "key": "04_inventory_list",
+      "path": "/wms/inventory",
+      "viewport": "1440",
+      "screenshot": "D:\\codex\\_project\\gmp\\hospital-pharma-mes\\docs\\review\\evidence\\wms-ui-audit-20261210\\screenshots\\04_inventory_list_1440.png",
+      "metrics": {
+        "expectedTemplate": "T1",
+        "uiTemplate": "T1",
+        "docOverflow": 0,
+        "mainOverflow": 0,
+        "drawerCount": 0,
+        "h1": "库存管理",
+        "headerBackLink": false,
+        "headerSubtitle": "",
+        "splitLabelPairsCount": 0,
+        "splitLabelPairs": [],
+        "queryBtns": [],
+        "actionBtns": [],
+        "smallTargetsCount": 0,
+        "smallTargets": [],
+        "unnamedControlsCount": 2,
+        "alerts": [
+          {
+            "type": "ant-alert-info",
+            "text": "批次可用量仅为未预留账面数量，不代表生产可用资格；待验、冻结、已过有效期/复验期或禁止生产使用的批次仍不可用于出库与投料。"
+          }
+        ],
+        "tableRows": 21
+      },
+      "networkErrors": [
+        {
+          "url": "http://127.0.0.1:5173/api/v1/auth/me",
+          "status": 401,
+          "pageUrl": "http://127.0.0.1:5173/wms/inventory"
+        }
+      ],
+      "consoleErrors": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+          "pageUrl": "http://127.0.0.1:5173/wms/inventory"
+        }
+      ],
+      "pageErrors": []
+    },
+    {
+      "key": "05_material_lot_360",
+      "path": "/wms/material-lots/6",
+      "viewport": "1440",
+      "screenshot": "D:\\codex\\_project\\gmp\\hospital-pharma-mes\\docs\\review\\evidence\\wms-ui-audit-20261210\\screenshots\\05_material_lot_360_1440.png",
+      "metrics": {
+        "expectedTemplate": "T4",
+        "uiTemplate": "T4",
+        "docOverflow": 0,
+        "mainOverflow": 0,
+        "drawerCount": 0,
+        "h1": "物料批次 360° 视图",
+        "headerBackLink": true,
+        "headerSubtitle": "从收货到放行的全生命周期追溯",
+        "splitLabelPairsCount": 0,
+        "splitLabelPairs": [],
+        "queryBtns": [],
+        "actionBtns": [],
+        "smallTargetsCount": 0,
+        "smallTargets": [],
+        "unnamedControlsCount": 0,
+        "alerts": [],
+        "tableRows": 0
+      },
+      "networkErrors": [
+        {
+          "url": "http://127.0.0.1:5173/api/v1/auth/me",
+          "status": 401,
+          "pageUrl": "http://127.0.0.1:5173/wms/material-lots/6"
+        }
+      ],
+      "consoleErrors": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+          "pageUrl": "http://127.0.0.1:5173/wms/material-lots/6"
+        }
+      ],
+      "pageErrors": []
+    },
+    {
+      "key": "06_requests_list",
+      "path": "/wms/requests",
+      "viewport": "1440",
+      "screenshot": "D:\\codex\\_project\\gmp\\hospital-pharma-mes\\docs\\review\\evidence\\wms-ui-audit-20261210\\screenshots\\06_requests_list_1440.png",
+      "metrics": {
+        "expectedTemplate": "T1",
+        "uiTemplate": "T1",
+        "docOverflow": 0,
+        "mainOverflow": 0,
+        "drawerCount": 0,
+        "h1": "领料申请",
+        "headerBackLink": false,
+        "headerSubtitle": "",
+        "splitLabelPairsCount": 0,
+        "splitLabelPairs": [],
+        "queryBtns": [],
+        "actionBtns": [],
+        "smallTargetsCount": 0,
+        "smallTargets": [],
+        "unnamedControlsCount": 2,
+        "alerts": [],
+        "tableRows": 2
+      },
+      "networkErrors": [
+        {
+          "url": "http://127.0.0.1:5173/api/v1/auth/me",
+          "status": 401,
+          "pageUrl": "http://127.0.0.1:5173/wms/requests"
+        }
+      ],
+      "consoleErrors": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+          "pageUrl": "http://127.0.0.1:5173/wms/requests"
+        }
+      ],
+      "pageErrors": []
+    },
+    {
+      "key": "07_requests_create",
+      "path": "/wms/requests/create",
+      "viewport": "1440",
+      "screenshot": "D:\\codex\\_project\\gmp\\hospital-pharma-mes\\docs\\review\\evidence\\wms-ui-audit-20261210\\screenshots\\07_requests_create_1440.png",
+      "metrics": {
+        "expectedTemplate": "T2",
+        "uiTemplate": "T2",
+        "docOverflow": 0,
+        "mainOverflow": 0,
+        "drawerCount": 0,
+        "h1": "新增领料申请",
+        "headerBackLink": false,
+        "headerSubtitle": "",
+        "splitLabelPairsCount": 0,
+        "splitLabelPairs": [],
+        "queryBtns": [],
+        "actionBtns": [
+          {
+            "text": "保存领料申请",
+            "left": 301
+          },
+          {
+            "text": "取 消",
+            "left": 425
+          }
+        ],
+        "smallTargetsCount": 0,
+        "smallTargets": [],
+        "unnamedControlsCount": 0,
+        "alerts": [],
+        "tableRows": 0
+      },
+      "networkErrors": [
+        {
+          "url": "http://127.0.0.1:5173/api/v1/auth/me",
+          "status": 401,
+          "pageUrl": "http://127.0.0.1:5173/wms/requests/create"
+        }
+      ],
+      "consoleErrors": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+          "pageUrl": "http://127.0.0.1:5173/wms/requests/create"
+        }
+      ],
+      "pageErrors": []
+    },
+    {
+      "key": "09_issues_list",
+      "path": "/wms/issues",
+      "viewport": "1440",
+      "screenshot": "D:\\codex\\_project\\gmp\\hospital-pharma-mes\\docs\\review\\evidence\\wms-ui-audit-20261210\\screenshots\\09_issues_list_1440.png",
+      "metrics": {
+        "expectedTemplate": "T1",
+        "uiTemplate": "T1",
+        "docOverflow": 0,
+        "mainOverflow": 0,
+        "drawerCount": 0,
+        "h1": "出库管理",
+        "headerBackLink": false,
+        "headerSubtitle": "",
+        "splitLabelPairsCount": 0,
+        "splitLabelPairs": [],
+        "queryBtns": [],
+        "actionBtns": [],
+        "smallTargetsCount": 0,
+        "smallTargets": [],
+        "unnamedControlsCount": 2,
+        "alerts": [],
+        "tableRows": 4
+      },
+      "networkErrors": [
+        {
+          "url": "http://127.0.0.1:5173/api/v1/auth/me",
+          "status": 401,
+          "pageUrl": "http://127.0.0.1:5173/wms/issues"
+        }
+      ],
+      "consoleErrors": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+          "pageUrl": "http://127.0.0.1:5173/wms/issues"
+        }
+      ],
+      "pageErrors": []
+    },
+    {
+      "key": "10_issues_create",
+      "path": "/wms/issues/create",
+      "viewport": "1440",
+      "screenshot": "D:\\codex\\_project\\gmp\\hospital-pharma-mes\\docs\\review\\evidence\\wms-ui-audit-20261210\\screenshots\\10_issues_create_1440.png",
+      "metrics": {
+        "expectedTemplate": "T2",
+        "uiTemplate": "T2",
+        "docOverflow": 0,
+        "mainOverflow": 0,
+        "drawerCount": 0,
+        "h1": "新增出库单",
+        "headerBackLink": false,
+        "headerSubtitle": "",
+        "splitLabelPairsCount": 0,
+        "splitLabelPairs": [],
+        "queryBtns": [],
+        "actionBtns": [
+          {
+            "text": "保存出库单",
+            "left": 301
+          },
+          {
+            "text": "取 消",
+            "left": 411
+          }
+        ],
+        "smallTargetsCount": 0,
+        "smallTargets": [],
+        "unnamedControlsCount": 0,
+        "alerts": [],
+        "tableRows": 0
+      },
+      "networkErrors": [
+        {
+          "url": "http://127.0.0.1:5173/api/v1/auth/me",
+          "status": 401,
+          "pageUrl": "http://127.0.0.1:5173/wms/issues/create"
+        }
+      ],
+      "consoleErrors": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+          "pageUrl": "http://127.0.0.1:5173/wms/issues/create"
+        }
+      ],
+      "pageErrors": []
+    },
+    {
+      "key": "11_issues_detail",
+      "path": "/wms/issues/524",
+      "viewport": "1440",
+      "screenshot": "D:\\codex\\_project\\gmp\\hospital-pharma-mes\\docs\\review\\evidence\\wms-ui-audit-20261210\\screenshots\\11_issues_detail_1440.png",
+      "metrics": {
+        "expectedTemplate": "T3",
+        "uiTemplate": "T3",
+        "docOverflow": 0,
+        "mainOverflow": 0,
+        "drawerCount": 0,
+        "h1": "出库单详情",
+        "headerBackLink": true,
+        "headerSubtitle": "LL-HYTEA-20261111-655 · 已确认",
+        "splitLabelPairsCount": 0,
+        "splitLabelPairs": [],
+        "queryBtns": [],
+        "actionBtns": [],
+        "smallTargetsCount": 0,
+        "smallTargets": [],
+        "unnamedControlsCount": 0,
+        "alerts": [],
+        "tableRows": 0
+      },
+      "networkErrors": [
+        {
+          "url": "http://127.0.0.1:5173/api/v1/auth/me",
+          "status": 401,
+          "pageUrl": "http://127.0.0.1:5173/wms/issues/524"
+        }
+      ],
+      "consoleErrors": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+          "pageUrl": "http://127.0.0.1:5173/wms/issues/524"
+        }
+      ],
+      "pageErrors": []
+    },
+    {
+      "key": "12_returns_list",
+      "path": "/wms/returns",
+      "viewport": "1440",
+      "screenshot": "D:\\codex\\_project\\gmp\\hospital-pharma-mes\\docs\\review\\evidence\\wms-ui-audit-20261210\\screenshots\\12_returns_list_1440.png",
+      "metrics": {
+        "expectedTemplate": "T1",
+        "uiTemplate": "T1",
+        "docOverflow": 0,
+        "mainOverflow": 0,
+        "drawerCount": 0,
+        "h1": "退料管理",
+        "headerBackLink": false,
+        "headerSubtitle": "",
+        "splitLabelPairsCount": 0,
+        "splitLabelPairs": [],
+        "queryBtns": [],
+        "actionBtns": [],
+        "smallTargetsCount": 0,
+        "smallTargets": [],
+        "unnamedControlsCount": 2,
+        "alerts": [],
+        "tableRows": 2
+      },
+      "networkErrors": [
+        {
+          "url": "http://127.0.0.1:5173/api/v1/auth/me",
+          "status": 401,
+          "pageUrl": "http://127.0.0.1:5173/wms/returns"
+        }
+      ],
+      "consoleErrors": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+          "pageUrl": "http://127.0.0.1:5173/wms/returns"
+        }
+      ],
+      "pageErrors": []
+    },
+    {
+      "key": "13_returns_create",
+      "path": "/wms/returns/create",
+      "viewport": "1440",
+      "screenshot": "D:\\codex\\_project\\gmp\\hospital-pharma-mes\\docs\\review\\evidence\\wms-ui-audit-20261210\\screenshots\\13_returns_create_1440.png",
+      "metrics": {
+        "expectedTemplate": "T2",
+        "uiTemplate": "T2",
+        "docOverflow": 0,
+        "mainOverflow": 0,
+        "drawerCount": 0,
+        "h1": "登记退料",
+        "headerBackLink": false,
+        "headerSubtitle": "",
+        "splitLabelPairsCount": 0,
+        "splitLabelPairs": [],
+        "queryBtns": [],
+        "actionBtns": [
+          {
+            "text": "提交退料",
+            "left": 1207
+          },
+          {
+            "text": "取 消",
+            "left": 1307
+          }
+        ],
+        "smallTargetsCount": 0,
+        "smallTargets": [],
+        "unnamedControlsCount": 0,
+        "alerts": [],
+        "tableRows": 0
+      },
+      "networkErrors": [
+        {
+          "url": "http://127.0.0.1:5173/api/v1/auth/me",
+          "status": 401,
+          "pageUrl": "http://127.0.0.1:5173/wms/returns/create"
+        }
+      ],
+      "consoleErrors": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+          "pageUrl": "http://127.0.0.1:5173/wms/returns/create"
+        }
+      ],
+      "pageErrors": []
+    },
+    {
+      "key": "01_receipts_list",
+      "path": "/wms/receipts",
+      "viewport": "1280",
+      "screenshot": "D:\\codex\\_project\\gmp\\hospital-pharma-mes\\docs\\review\\evidence\\wms-ui-audit-20261210\\screenshots\\01_receipts_list_1280.png",
+      "metrics": {
+        "expectedTemplate": "T1",
+        "uiTemplate": "T1",
+        "docOverflow": 0,
+        "mainOverflow": 0,
+        "drawerCount": 0,
+        "h1": "原辅料收货记录",
+        "headerBackLink": false,
+        "headerSubtitle": "",
+        "splitLabelPairsCount": 0,
+        "splitLabelPairs": [],
+        "queryBtns": [
+          {
+            "text": "查询",
+            "left": 299
+          }
+        ],
+        "actionBtns": [],
+        "smallTargetsCount": 3,
+        "smallTargets": [
+          {
+            "tag": "INPUT",
+            "text": "单号或关键字",
+            "w": 114,
+            "h": 22
+          },
+          {
+            "tag": "A",
+            "text": "1",
+            "w": 24,
+            "h": 24
+          },
+          {
+            "tag": "A",
+            "text": "2",
+            "w": 24,
+            "h": 24
+          }
+        ],
+        "unnamedControlsCount": 2,
+        "alerts": [],
+        "tableRows": 20
+      },
+      "networkErrors": [
+        {
+          "url": "http://127.0.0.1:5173/api/v1/auth/me",
+          "status": 401,
+          "pageUrl": "http://127.0.0.1:5173/wms/receipts"
+        }
+      ],
+      "consoleErrors": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+          "pageUrl": "http://127.0.0.1:5173/wms/receipts"
+        }
+      ],
+      "pageErrors": []
+    },
+    {
+      "key": "02_receipts_create",
+      "path": "/wms/receipts/create",
+      "viewport": "1280",
+      "screenshot": "D:\\codex\\_project\\gmp\\hospital-pharma-mes\\docs\\review\\evidence\\wms-ui-audit-20261210\\screenshots\\02_receipts_create_1280.png",
+      "metrics": {
+        "expectedTemplate": "T2",
+        "uiTemplate": "T2",
+        "docOverflow": 0,
+        "mainOverflow": 0,
+        "drawerCount": 0,
+        "h1": "新增原辅料收货单",
+        "headerBackLink": false,
+        "headerSubtitle": "",
+        "splitLabelPairsCount": 0,
+        "splitLabelPairs": [],
+        "queryBtns": [],
+        "actionBtns": [
+          {
+            "text": "保存草稿",
+            "left": 1075
+          },
+          {
+            "text": "取 消",
+            "left": 1171
+          }
+        ],
+        "smallTargetsCount": 0,
+        "smallTargets": [],
+        "unnamedControlsCount": 0,
+        "alerts": [],
+        "tableRows": 1
+      },
+      "networkErrors": [
+        {
+          "url": "http://127.0.0.1:5173/api/v1/auth/me",
+          "status": 401,
+          "pageUrl": "http://127.0.0.1:5173/wms/receipts/create"
+        }
+      ],
+      "consoleErrors": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+          "pageUrl": "http://127.0.0.1:5173/wms/receipts/create"
+        }
+      ],
+      "pageErrors": []
+    },
+    {
+      "key": "03_receipts_detail",
+      "path": "/wms/receipts/1379",
+      "viewport": "1280",
+      "screenshot": "D:\\codex\\_project\\gmp\\hospital-pharma-mes\\docs\\review\\evidence\\wms-ui-audit-20261210\\screenshots\\03_receipts_detail_1280.png",
+      "metrics": {
+        "expectedTemplate": "T3",
+        "uiTemplate": "T3",
+        "docOverflow": 0,
+        "mainOverflow": 0,
+        "drawerCount": 0,
+        "h1": "收货单详情",
+        "headerBackLink": true,
+        "headerSubtitle": "",
+        "splitLabelPairsCount": 0,
+        "splitLabelPairs": [],
+        "queryBtns": [],
+        "actionBtns": [],
+        "smallTargetsCount": 0,
+        "smallTargets": [],
+        "unnamedControlsCount": 0,
+        "alerts": [],
+        "tableRows": 2
+      },
+      "networkErrors": [
+        {
+          "url": "http://127.0.0.1:5173/api/v1/auth/me",
+          "status": 401,
+          "pageUrl": "http://127.0.0.1:5173/wms/receipts/1379"
+        }
+      ],
+      "consoleErrors": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+          "pageUrl": "http://127.0.0.1:5173/wms/receipts/1379"
+        }
+      ],
+      "pageErrors": []
+    },
+    {
+      "key": "04_inventory_list",
+      "path": "/wms/inventory",
+      "viewport": "1280",
+      "screenshot": "D:\\codex\\_project\\gmp\\hospital-pharma-mes\\docs\\review\\evidence\\wms-ui-audit-20261210\\screenshots\\04_inventory_list_1280.png",
+      "metrics": {
+        "expectedTemplate": "T1",
+        "uiTemplate": "T1",
+        "docOverflow": 0,
+        "mainOverflow": 0,
+        "drawerCount": 0,
+        "h1": "库存管理",
+        "headerBackLink": false,
+        "headerSubtitle": "",
+        "splitLabelPairsCount": 0,
+        "splitLabelPairs": [],
+        "queryBtns": [],
+        "actionBtns": [],
+        "smallTargetsCount": 0,
+        "smallTargets": [],
+        "unnamedControlsCount": 2,
+        "alerts": [
+          {
+            "type": "ant-alert-info",
+            "text": "批次可用量仅为未预留账面数量，不代表生产可用资格；待验、冻结、已过有效期/复验期或禁止生产使用的批次仍不可用于出库与投料。"
+          }
+        ],
+        "tableRows": 21
+      },
+      "networkErrors": [
+        {
+          "url": "http://127.0.0.1:5173/api/v1/auth/me",
+          "status": 401,
+          "pageUrl": "http://127.0.0.1:5173/wms/inventory"
+        }
+      ],
+      "consoleErrors": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+          "pageUrl": "http://127.0.0.1:5173/wms/inventory"
+        }
+      ],
+      "pageErrors": []
+    },
+    {
+      "key": "05_material_lot_360",
+      "path": "/wms/material-lots/6",
+      "viewport": "1280",
+      "screenshot": "D:\\codex\\_project\\gmp\\hospital-pharma-mes\\docs\\review\\evidence\\wms-ui-audit-20261210\\screenshots\\05_material_lot_360_1280.png",
+      "metrics": {
+        "expectedTemplate": "T4",
+        "uiTemplate": "T4",
+        "docOverflow": 0,
+        "mainOverflow": 0,
+        "drawerCount": 0,
+        "h1": "物料批次 360° 视图",
+        "headerBackLink": true,
+        "headerSubtitle": "从收货到放行的全生命周期追溯",
+        "splitLabelPairsCount": 0,
+        "splitLabelPairs": [],
+        "queryBtns": [],
+        "actionBtns": [],
+        "smallTargetsCount": 0,
+        "smallTargets": [],
+        "unnamedControlsCount": 0,
+        "alerts": [],
+        "tableRows": 0
+      },
+      "networkErrors": [
+        {
+          "url": "http://127.0.0.1:5173/api/v1/auth/me",
+          "status": 401,
+          "pageUrl": "http://127.0.0.1:5173/wms/material-lots/6"
+        }
+      ],
+      "consoleErrors": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+          "pageUrl": "http://127.0.0.1:5173/wms/material-lots/6"
+        }
+      ],
+      "pageErrors": []
+    },
+    {
+      "key": "06_requests_list",
+      "path": "/wms/requests",
+      "viewport": "1280",
+      "screenshot": "D:\\codex\\_project\\gmp\\hospital-pharma-mes\\docs\\review\\evidence\\wms-ui-audit-20261210\\screenshots\\06_requests_list_1280.png",
+      "metrics": {
+        "expectedTemplate": "T1",
+        "uiTemplate": "T1",
+        "docOverflow": 0,
+        "mainOverflow": 0,
+        "drawerCount": 0,
+        "h1": "领料申请",
+        "headerBackLink": false,
+        "headerSubtitle": "",
+        "splitLabelPairsCount": 0,
+        "splitLabelPairs": [],
+        "queryBtns": [],
+        "actionBtns": [],
+        "smallTargetsCount": 0,
+        "smallTargets": [],
+        "unnamedControlsCount": 2,
+        "alerts": [],
+        "tableRows": 2
+      },
+      "networkErrors": [
+        {
+          "url": "http://127.0.0.1:5173/api/v1/auth/me",
+          "status": 401,
+          "pageUrl": "http://127.0.0.1:5173/wms/requests"
+        }
+      ],
+      "consoleErrors": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+          "pageUrl": "http://127.0.0.1:5173/wms/requests"
+        }
+      ],
+      "pageErrors": []
+    },
+    {
+      "key": "07_requests_create",
+      "path": "/wms/requests/create",
+      "viewport": "1280",
+      "screenshot": "D:\\codex\\_project\\gmp\\hospital-pharma-mes\\docs\\review\\evidence\\wms-ui-audit-20261210\\screenshots\\07_requests_create_1280.png",
+      "metrics": {
+        "expectedTemplate": "T2",
+        "uiTemplate": "T2",
+        "docOverflow": 0,
+        "mainOverflow": 0,
+        "drawerCount": 0,
+        "h1": "新增领料申请",
+        "headerBackLink": false,
+        "headerSubtitle": "",
+        "splitLabelPairsCount": 0,
+        "splitLabelPairs": [],
+        "queryBtns": [],
+        "actionBtns": [
+          {
+            "text": "保存领料申请",
+            "left": 301
+          },
+          {
+            "text": "取 消",
+            "left": 425
+          }
+        ],
+        "smallTargetsCount": 0,
+        "smallTargets": [],
+        "unnamedControlsCount": 0,
+        "alerts": [],
+        "tableRows": 0
+      },
+      "networkErrors": [
+        {
+          "url": "http://127.0.0.1:5173/api/v1/auth/me",
+          "status": 401,
+          "pageUrl": "http://127.0.0.1:5173/wms/requests/create"
+        }
+      ],
+      "consoleErrors": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+          "pageUrl": "http://127.0.0.1:5173/wms/requests/create"
+        }
+      ],
+      "pageErrors": []
+    },
+    {
+      "key": "09_issues_list",
+      "path": "/wms/issues",
+      "viewport": "1280",
+      "screenshot": "D:\\codex\\_project\\gmp\\hospital-pharma-mes\\docs\\review\\evidence\\wms-ui-audit-20261210\\screenshots\\09_issues_list_1280.png",
+      "metrics": {
+        "expectedTemplate": "T1",
+        "uiTemplate": "T1",
+        "docOverflow": 0,
+        "mainOverflow": 0,
+        "drawerCount": 0,
+        "h1": "出库管理",
+        "headerBackLink": false,
+        "headerSubtitle": "",
+        "splitLabelPairsCount": 0,
+        "splitLabelPairs": [],
+        "queryBtns": [],
+        "actionBtns": [],
+        "smallTargetsCount": 0,
+        "smallTargets": [],
+        "unnamedControlsCount": 2,
+        "alerts": [],
+        "tableRows": 4
+      },
+      "networkErrors": [
+        {
+          "url": "http://127.0.0.1:5173/api/v1/auth/me",
+          "status": 401,
+          "pageUrl": "http://127.0.0.1:5173/wms/issues"
+        }
+      ],
+      "consoleErrors": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+          "pageUrl": "http://127.0.0.1:5173/wms/issues"
+        }
+      ],
+      "pageErrors": []
+    },
+    {
+      "key": "10_issues_create",
+      "path": "/wms/issues/create",
+      "viewport": "1280",
+      "screenshot": "D:\\codex\\_project\\gmp\\hospital-pharma-mes\\docs\\review\\evidence\\wms-ui-audit-20261210\\screenshots\\10_issues_create_1280.png",
+      "metrics": {
+        "expectedTemplate": "T2",
+        "uiTemplate": "T2",
+        "docOverflow": 0,
+        "mainOverflow": 0,
+        "drawerCount": 0,
+        "h1": "新增出库单",
+        "headerBackLink": false,
+        "headerSubtitle": "",
+        "splitLabelPairsCount": 0,
+        "splitLabelPairs": [],
+        "queryBtns": [],
+        "actionBtns": [
+          {
+            "text": "保存出库单",
+            "left": 301
+          },
+          {
+            "text": "取 消",
+            "left": 411
+          }
+        ],
+        "smallTargetsCount": 0,
+        "smallTargets": [],
+        "unnamedControlsCount": 0,
+        "alerts": [],
+        "tableRows": 0
+      },
+      "networkErrors": [
+        {
+          "url": "http://127.0.0.1:5173/api/v1/auth/me",
+          "status": 401,
+          "pageUrl": "http://127.0.0.1:5173/wms/issues/create"
+        }
+      ],
+      "consoleErrors": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+          "pageUrl": "http://127.0.0.1:5173/wms/issues/create"
+        }
+      ],
+      "pageErrors": []
+    },
+    {
+      "key": "11_issues_detail",
+      "path": "/wms/issues/524",
+      "viewport": "1280",
+      "screenshot": "D:\\codex\\_project\\gmp\\hospital-pharma-mes\\docs\\review\\evidence\\wms-ui-audit-20261210\\screenshots\\11_issues_detail_1280.png",
+      "metrics": {
+        "expectedTemplate": "T3",
+        "uiTemplate": "T3",
+        "docOverflow": 0,
+        "mainOverflow": 0,
+        "drawerCount": 0,
+        "h1": "出库单详情",
+        "headerBackLink": true,
+        "headerSubtitle": "LL-HYTEA-20261111-655 · 已确认",
+        "splitLabelPairsCount": 0,
+        "splitLabelPairs": [],
+        "queryBtns": [],
+        "actionBtns": [],
+        "smallTargetsCount": 0,
+        "smallTargets": [],
+        "unnamedControlsCount": 0,
+        "alerts": [],
+        "tableRows": 0
+      },
+      "networkErrors": [
+        {
+          "url": "http://127.0.0.1:5173/api/v1/auth/me",
+          "status": 401,
+          "pageUrl": "http://127.0.0.1:5173/wms/issues/524"
+        }
+      ],
+      "consoleErrors": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+          "pageUrl": "http://127.0.0.1:5173/wms/issues/524"
+        }
+      ],
+      "pageErrors": []
+    },
+    {
+      "key": "12_returns_list",
+      "path": "/wms/returns",
+      "viewport": "1280",
+      "screenshot": "D:\\codex\\_project\\gmp\\hospital-pharma-mes\\docs\\review\\evidence\\wms-ui-audit-20261210\\screenshots\\12_returns_list_1280.png",
+      "metrics": {
+        "expectedTemplate": "T1",
+        "uiTemplate": "T1",
+        "docOverflow": 0,
+        "mainOverflow": 0,
+        "drawerCount": 0,
+        "h1": "退料管理",
+        "headerBackLink": false,
+        "headerSubtitle": "",
+        "splitLabelPairsCount": 0,
+        "splitLabelPairs": [],
+        "queryBtns": [],
+        "actionBtns": [],
+        "smallTargetsCount": 0,
+        "smallTargets": [],
+        "unnamedControlsCount": 2,
+        "alerts": [],
+        "tableRows": 2
+      },
+      "networkErrors": [
+        {
+          "url": "http://127.0.0.1:5173/api/v1/auth/me",
+          "status": 401,
+          "pageUrl": "http://127.0.0.1:5173/wms/returns"
+        }
+      ],
+      "consoleErrors": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+          "pageUrl": "http://127.0.0.1:5173/wms/returns"
+        }
+      ],
+      "pageErrors": []
+    },
+    {
+      "key": "13_returns_create",
+      "path": "/wms/returns/create",
+      "viewport": "1280",
+      "screenshot": "D:\\codex\\_project\\gmp\\hospital-pharma-mes\\docs\\review\\evidence\\wms-ui-audit-20261210\\screenshots\\13_returns_create_1280.png",
+      "metrics": {
+        "expectedTemplate": "T2",
+        "uiTemplate": "T2",
+        "docOverflow": 0,
+        "mainOverflow": 0,
+        "drawerCount": 0,
+        "h1": "登记退料",
+        "headerBackLink": false,
+        "headerSubtitle": "",
+        "splitLabelPairsCount": 0,
+        "splitLabelPairs": [],
+        "queryBtns": [],
+        "actionBtns": [
+          {
+            "text": "提交退料",
+            "left": 1047
+          },
+          {
+            "text": "取 消",
+            "left": 1147
+          }
+        ],
+        "smallTargetsCount": 0,
+        "smallTargets": [],
+        "unnamedControlsCount": 0,
+        "alerts": [],
+        "tableRows": 0
+      },
+      "networkErrors": [
+        {
+          "url": "http://127.0.0.1:5173/api/v1/auth/me",
+          "status": 401,
+          "pageUrl": "http://127.0.0.1:5173/wms/returns/create"
+        }
+      ],
+      "consoleErrors": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+          "pageUrl": "http://127.0.0.1:5173/wms/returns/create"
+        }
+      ],
+      "pageErrors": []
+    }
+  ]
+}

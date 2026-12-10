@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch, onMounted, onUpdated, nextTick } from 'vue'
-import { message, Modal } from 'ant-design-vue'
+import { message } from 'ant-design-vue'
 import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
 import { api, errorMessage, type Page } from '../../api/http'
 import { useControlledRequest } from '../../api/controlled'
@@ -251,7 +251,7 @@ async function selectSupplier(id:string){
  const old=form.supplier;form.supplier=id;form.transportCheckPassed=null
  for(const it of form.items){if(old)clearLotFacts(it);it.manufacturerName='';if(it.material&&id)try{const src=await live.source(it.material,id);if(form.supplier===id)it.manufacturerName=src?.manufacturer||''}catch(e){errors.value=[errorMessage(e)]}}
 }
-async function selectWarehouse(id:string){if(form.warehouse===id)return;form.warehouse=id;form.items.forEach(it=>it.location='');try{await live.locations(id)}catch(e){errors.value=[errorMessage(e)]}}
+async function selectWarehouse(id:string){if(form.warehouse===id)return;const hadLocations=form.items.some(it=>!!it.location);form.warehouse=id;form.items.forEach(it=>it.location='');if(hadLocations)message.info('已切换收货仓库，请重新选择各物料明细的存放库位');try{await live.locations(id)}catch(e){errors.value=[errorMessage(e)]}}
 function selectUnit(it:Item,id:string|null){if(it.unit!==id){it.unit=id||'';it.receivedQty=''}}
 
 function openAddLine(){
@@ -277,7 +277,7 @@ function validateLineItem(it:Item,editIndex:number):string[]{
   if(!it.manufacturerLotNo.trim())out.push('请依据实物填写生产批号')
   if(!/^\d{1,12}(\.\d{1,6})?$/.test(it.receivedQty)||Number(it.receivedQty)<=0)out.push('收货数量必须大于 0，最多 6 位小数')
   if(!itemUnits(it).includes(it.unit))out.push('请选择物料适用单位')
-  if(form.warehouse&&!warehouseLocations(form.warehouse).includes(it.location))out.push('库位必须属于当前收货仓库')
+  if(!it.location||(form.warehouse&&!warehouseLocations(form.warehouse).includes(it.location)))out.push('请选择属于当前收货仓库的存放库位')
   if(!Number.isSafeInteger(Number(it.packageCount))||Number(it.packageCount)<1)out.push('包装件数必须为正整数')
   if(it.manufactureDate&&(it.manufactureDate>localDate()||(it.expiryDate&&it.expiryDate<it.manufactureDate)||(it.retestDate&&it.retestDate<it.manufactureDate)))out.push('生产日期/有效期/复验日期顺序不正确')
   return out
@@ -522,7 +522,7 @@ function inventoryTag(status?: InventoryStatus) {
           <p class="bpm-table-scroll-hint">窗口较窄时，可在表格内左右滚动；操作列固定在右侧。</p>
           <div class="receipt-table-overflow" tabindex="0" aria-label="明细表格，可横向滚动">
             <table class="receipt-table receipt-flow-table">
-              <colgroup><col style="width:2.5%"><col style="width:5%"><col style="width:6.5%"><col style="width:5%"><col style="width:9%"><col style="width:10.5%"><col style="width:8%"><col style="width:4.5%"><col style="width:3%"><col style="width:4.5%"><col style="width:6.5%"><col style="width:6.5%"><col style="width:8%"><col style="width:5.5%"><col style="width:8%"><col style="width:7%"></colgroup>
+              <colgroup><col style="width:2.5%"><col style="width:5%"><col style="width:6.5%"><col style="width:5%"><col style="width:9%"><col style="width:10.5%"><col style="width:8%"><col style="width:4.5%"><col style="width:3%"><col style="width:4.5%"><col style="width:6.5%"><col style="width:6.5%"><col style="width:8%"><col style="width:5.5%"><col style="width:8%"><col style="width:8%"></colgroup>
               <thead><tr><th>序号</th><th>物料编码</th><th>物料名称</th><th>规格</th><th>内部物料批号</th><th>生产企业</th><th>生产批号</th><th>数量</th><th>单位</th><th>包装件数</th><th>质量 / 库存</th><th>是否已请验</th><th>请验单号</th><th>有效期至</th><th>到货检查</th><th>操作</th></tr></thead>
               <tbody>
                 <tr v-for="(it,rowIndex) in current.items" :key="it.id">
@@ -622,8 +622,8 @@ function inventoryTag(status?: InventoryStatus) {
 .receipt-live :deep(.receipt-bottom){grid-template-columns:1fr}
 .receipt-live :deep(.receipt-form-pair){color:#334155}
 .receipt-live :deep(.bpm-provenance-line){grid-template-columns:1fr 1.15fr}
-.receipt-live :deep(.receipt-flow-table){min-width:1460px!important}
-.receipt-live :deep(.receipt-flow-table th:last-child),.receipt-live :deep(.receipt-flow-table td:last-child),.receipt-live :deep(.receipt-list-table th:last-child),.receipt-live :deep(.receipt-list-table td:last-child){z-index:5;background:#f8fbff!important;border-left:1px solid #d5e2f0;box-shadow:-6px 0 10px -4px rgba(15,23,42,.16)}
+.receipt-live :deep(.receipt-flow-table){min-width:1460px!important;border-collapse:separate;border-spacing:0}
+.receipt-live :deep(.receipt-flow-table th:last-child),.receipt-live :deep(.receipt-flow-table td:last-child),.receipt-live :deep(.receipt-list-table th:last-child),.receipt-live :deep(.receipt-list-table td:last-child){z-index:5;right:-1px;background:#f8fbff!important;border-left:1px solid #d5e2f0;box-shadow:-6px 0 10px -4px rgba(15,23,42,.16)}
 .receipt-flow-table{table-layout:fixed;min-width:0}
 .receipt-flow-table th,.receipt-flow-table td{padding:11px 8px;white-space:normal;word-break:break-word;font-size:12px}
 .receipt-flow-table th{font-size:11px}

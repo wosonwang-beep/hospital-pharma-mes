@@ -1,0 +1,59 @@
+﻿## UI Pro Max Search Results
+**Domain:** ux | **Query:** data table density empty state
+**Source:** ux-guidelines.csv | **Found:** 5 results
+
+### Result 1
+- **Category:** Responsive
+- **Issue:** Table Handling
+- **Platform:** Web
+- **Description:** Tables can overflow on mobile
+- **Do:** Use horizontal scroll or card layout
+- **Don't:** Wide tables breaking layout
+- **Code Example Good:** overflow-x-auto wrapper
+- **Code Example Bad:** Table overflows viewport
+- **Severity:** Medium
+
+### Result 2
+- **Category:** Feedback
+- **Issue:** Empty States
+- **Platform:** All
+- **Description:** Guide users when no content exists
+- **Do:** Show helpful message and action
+- **Don't:** Blank empty screens
+- **Code Example Good:** No items yet. Create one!
+- **Code Example Bad:** Empty white space
+- **Severity:** Medium
+
+### Result 3
+- **Category:** Data Entry
+- **Issue:** Bulk Actions
+- **Platform:** Web
+- **Description:** Editing one by one is tedious
+- **Do:** Allow multi-select and bulk edit
+- **Don't:** Single row actions only
+- **Code Example Good:** Checkbox column + Action bar
+- **Code Example Bad:** Repeated actions per row
+- **Severity:** Low
+
+### Result 4
+- **Category:** Sustainability
+- **Issue:** Auto-Play Video
+- **Platform:** Web
+- **Description:** Autoplaying media consumes data and creates motion barriers
+- **Do:** Prefer click-to-play; provide pause and captions; stop off-screen and honor reduced motion
+- **Don't:** Auto-play high-resolution loops without pause or captions
+- **Code Example Good:** <video controls preload="none"><track kind="captions" /></video>
+- **Code Example Bad:** autoplay loop
+- **Severity:** Medium
+
+### Result 5
+- **Category:** Navigation
+- **Issue:** Active State
+- **Platform:** All
+- **Description:** Current page/section should be visually indicated
+- **Do:** Highlight active nav item with color/underline
+- **Don't:** No visual feedback on current location
+- **Code Example Good:** text-primary border-b-2
+- **Code Example Bad:** All links same style
+- **Severity:** Medium
+

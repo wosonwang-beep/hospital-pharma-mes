@@ -1,0 +1,74 @@
+﻿## UI Pro Max Stack Guidelines
+**Stack:** vue | **Query:** form table modal accessibility state
+**Source:** stacks/vue.csv | **Found:** 5 results
+
+### Result 1
+- **Category:** Accessibility
+- **Guideline:** Bind aria attributes dynamically
+- **Description:** Keep ARIA in sync with state
+- **Do:** :aria-expanded="isOpen"
+- **Don't:** Static ARIA values
+- **Code Good:** :aria-expanded="menuOpen"
+- **Code Bad:** aria-expanded="true"
+- **Severity:** Medium
+- **Docs URL:** 
+- **Applies To:** vue 3.5.x
+- **Status:** active
+- **Verified At:** 2026-08-13
+
+### Result 2
+- **Category:** Forms
+- **Guideline:** Use VeeValidate or FormKit
+- **Description:** Form validation libraries
+- **Do:** VeeValidate for complex forms
+- **Don't:** Manual validation logic
+- **Code Good:** useField useForm from vee-validate
+- **Code Bad:** Custom validation in each input
+- **Severity:** Medium
+- **Docs URL:** 
+- **Applies To:** vue 3.5.x
+- **Status:** active
+- **Verified At:** 2026-08-13
+
+### Result 3
+- **Category:** State
+- **Guideline:** Use Pinia for global state
+- **Description:** Official state management for Vue 3
+- **Do:** Pinia stores for shared state
+- **Don't:** Vuex for new projects
+- **Code Good:** const store = useCounterStore()
+- **Code Bad:** Vuex with mutations
+- **Severity:** Medium
+- **Docs URL:** https://pinia.vuejs.org/
+- **Applies To:** vue 3.5.x
+- **Status:** active
+- **Verified At:** 2026-08-13
+
+### Result 4
+- **Category:** Accessibility
+- **Guideline:** Use semantic elements
+- **Description:** Proper HTML elements in templates
+- **Do:** button nav main for purpose
+- **Don't:** div for everything
+- **Code Good:** <button @click>
+- **Code Bad:** <div @click>
+- **Severity:** High
+- **Docs URL:** https://vuejs.org/guide/best-practices/accessibility.html
+- **Applies To:** vue 3.5.x
+- **Status:** active
+- **Verified At:** 2026-08-13
+
+### Result 5
+- **Category:** State
+- **Guideline:** Define stores with defineStore
+- **Description:** Composition API style stores
+- **Do:** Setup stores with defineStore
+- **Don't:** Options stores for complex state
+- **Code Good:** defineStore('counter', () => {})
+- **Code Bad:** defineStore('counter', { state })
+- **Severity:** Low
+- **Docs URL:** 
+- **Applies To:** vue 3.5.x
+- **Status:** active
+- **Verified At:** 2026-08-13
+

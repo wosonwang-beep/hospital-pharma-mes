@@ -10,7 +10,8 @@
 .receipt-t12 .receipt-query-fields .receipt-form-pair:first-child{width:235px}
 .receipt-t12 .receipt-query-fields .receipt-form-pair:nth-child(3){width:280px}
 .receipt-t12 .receipt-form-pair>.ant-select,.receipt-t12 .receipt-form-pair>.ant-input,.receipt-t12 .receipt-form-pair>.ant-input-number{flex:1;min-width:0;width:100%}
-.receipt-t12 .receipt-query-actions{display:flex;gap:8px;align-items:center}
+.receipt-t12 .receipt-query-actions{display:flex;gap:8px;align-items:center;margin-left:auto}
+.receipt-t12 .receipt-query-fields .ant-input-affix-wrapper .ant-input{min-height:24px}
 .receipt-t12 .receipt-result-extra{display:flex;align-items:center;gap:14px}
 .receipt-t12 .receipt-list-table th{white-space:nowrap}
 .receipt-t12 .receipt-list-table td{vertical-align:middle;white-space:normal}

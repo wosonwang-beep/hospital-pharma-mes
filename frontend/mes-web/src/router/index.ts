@@ -132,7 +132,7 @@ const router = createRouter({
       {path:'wms/issues/create',name:'wms-issues-create',component:()=>import('../views/wms/IssueDetailView.vue'),meta:{title:'新增出库单',permission:'wms:issue:create',mode:'create',resource:'issues'}},
       {path:'wms/issues/:id',name:'wms-issues-view',component:()=>import('../views/wms/IssueDetailView.vue'),meta:{title:'出库单详情',permission:'wms:issue:view',mode:'view',resource:'issues'}},
       {path:'wms/issues/:id/edit',name:'wms-issues-edit',component:()=>import('../views/wms/IssueDetailView.vue'),meta:{title:'编辑出库单',permission:'wms:issue:update',mode:'edit',resource:'issues'}},
-      {path:'wms/material-lots/:id',name:'wms-material-lot',component:()=>import('../views/wms/MaterialLotView.vue'),meta:{title:'仓储管理',permission:'wms:inventory:view',mode:'view',resource:''}},
+      {path:'wms/material-lots/:id',name:'wms-material-lot',component:()=>import('../views/wms/MaterialLotView.vue'),meta:{title:'WMS管理',permission:'wms:inventory:view',mode:'view',resource:''}},
       ...resources.flatMap(def => [
         {path:`master/${def.key}`,name:`master-${def.key}`,component:()=>import('../views/master/MasterListView.vue'),meta:{title:def.title,permission:`master:${def.permission}:view`,resource:def.key}},
         {path:`master/${def.key}/create`,name:`master-${def.key}-create`,component:()=>def.key==='materials'?import('../views/master/MaterialDetailView.vue'):import('../views/master/MasterDetailView.vue'),meta:{title:`新增${def.title}`,permission:`master:${def.permission}:create`,resource:def.key,mode:'create'}},

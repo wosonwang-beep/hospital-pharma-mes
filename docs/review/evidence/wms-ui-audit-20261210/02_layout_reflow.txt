@@ -1,0 +1,59 @@
+﻿## UI Pro Max Search Results
+**Domain:** ux | **Query:** horizontal scroll long token wrapping
+**Source:** ux-guidelines.csv | **Found:** 5 results
+
+### Result 1
+- **Category:** Layout
+- **Issue:** Long Token Wrapping
+- **Platform:** Web
+- **Description:** URLs identifiers and user content must not force horizontal overflow
+- **Do:** Use overflow-wrap anywhere and let flex or grid text children shrink
+- **Don't:** Apply word-break break-all to all prose
+- **Code Example Good:** .token { min-inline-size: 0; overflow-wrap: anywhere; }
+- **Code Example Bad:** .token { white-space: nowrap; }
+- **Severity:** High
+
+### Result 2
+- **Category:** Responsive
+- **Issue:** Horizontal Scroll
+- **Platform:** Web
+- **Description:** Avoid horizontal scrolling
+- **Do:** Ensure content fits viewport width
+- **Don't:** Content wider than viewport
+- **Code Example Good:** max-w-full overflow-x-hidden
+- **Code Example Bad:** Horizontal scrollbar on mobile
+- **Severity:** High
+
+### Result 3
+- **Category:** Navigation
+- **Issue:** Smooth Scroll
+- **Platform:** Web
+- **Description:** Anchor links should scroll smoothly to target section
+- **Do:** Use scroll-behavior: smooth on html element
+- **Don't:** Jump directly without transition
+- **Code Example Good:** html { scroll-behavior: smooth; }
+- **Code Example Bad:** <a href='#section'> without CSS
+- **Severity:** High
+
+### Result 4
+- **Category:** Content
+- **Issue:** Truncation
+- **Platform:** All
+- **Description:** Handle long content gracefully
+- **Do:** Truncate with ellipsis and expand option
+- **Don't:** Overflow or broken layout
+- **Code Example Good:** line-clamp-2 with expand
+- **Code Example Bad:** Overflow or cut off
+- **Severity:** Medium
+
+### Result 5
+- **Category:** Typography
+- **Issue:** Line Length
+- **Platform:** Web
+- **Description:** Long lines are hard to read
+- **Do:** Limit to 65-75 characters per line
+- **Don't:** Full-width text on large screens
+- **Code Example Good:** max-w-prose
+- **Code Example Bad:** Full viewport width text
+- **Severity:** Medium
+

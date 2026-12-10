@@ -29,7 +29,11 @@ let sessionLost: (() => void) | null = null
 export function setAccessToken(value: string | null) { accessToken = value }
 export function setSessionLostHandler(value: () => void) { sessionLost = value }
 
-http.interceptors.request.use(config => {
+http.interceptors.request.use(async config => {
+  const req = config as AxiosRequestConfig & { _retried?: boolean }
+  if (!accessToken && req.url === '/auth/me' && !req._retried) {
+    try { await refreshToken() } catch { /* unauthenticated session */ }
+  }
   if (accessToken) config.headers.Authorization = `Bearer ${accessToken}`
   return config
 })
