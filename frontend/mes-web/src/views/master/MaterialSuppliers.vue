@@ -146,7 +146,7 @@ watch(()=>props.materialId,()=>{modalOpen.value=false;revokeOpen.value=false;voi
   <a-alert v-if="modalError" type="error" :message="modalError" show-icon class="supplier-modal-alert"/>
   <a-alert v-if="conflict" type="warning" message="关系已发生变化，当前输入已保留；请核对后重试。" show-icon class="supplier-modal-alert"/>
   <form id="supplier-modal-form" class="supplier-modal-fields" @submit.prevent="save">
-   <label><span>供应商 <em>*</em></span><a-select :value="draft.supplierId||undefined" aria-label="供应商" show-search :filter-option="false" :disabled="!!editingId||!auth.can('master:supplier:view')" :options="selectOptions" @search="search" @change="(v:unknown)=>draft.supplierId=String(v??'')"/></label>
+   <label><span>供应商 <em>*</em></span><a-select :value="draft.supplierId||undefined" aria-label="供应商" placeholder="请选择" show-search :filter-option="false" :disabled="!!editingId||!auth.can('master:supplier:view')" :options="selectOptions" @search="search" @change="(v:unknown)=>draft.supplierId=String(v??'')"/></label>
    <label><span>生产厂家</span><a-input v-model:value="draft.manufacturerName" aria-label="生产厂家" :maxlength="200"/></label>
    <label><span>资格状态</span><a-input :value="selectedQualification" aria-label="资格状态" disabled/></label>
    <label><span>关系有效</span><a-switch v-model:checked="draft.approved" aria-label="关系有效" @change="(v:boolean)=>{if(!v)draft.preferred=false}"/></label>
@@ -169,6 +169,14 @@ watch(()=>props.materialId,()=>{modalOpen.value=false;revokeOpen.value=false;voi
 .supplier-modal-fields>label{display:grid;grid-template-columns:160px minmax(0,1fr);align-items:center;gap:12px;min-height:36px}
 .supplier-modal-fields>label>span{text-align:right;white-space:nowrap}
 .supplier-modal-fields :deep(.ant-select),.supplier-modal-fields :deep(.ant-input),.supplier-modal-fields .master-native-input{width:100%;min-width:0}
+.supplier-modal-fields :deep(.ant-switch){justify-self:start;width:auto}
+.supplier-desktop table{table-layout:auto;width:100%}
+.supplier-desktop th,.supplier-desktop td{padding:9px 10px;white-space:normal;overflow-wrap:anywhere;word-break:break-word}
+.supplier-desktop th:nth-child(4),.supplier-desktop td:nth-child(4),
+.supplier-desktop th:nth-child(5),.supplier-desktop td:nth-child(5),
+.supplier-desktop th:nth-child(6),.supplier-desktop td:nth-child(6),
+.supplier-desktop th:nth-child(7),.supplier-desktop td:nth-child(7),
+.supplier-desktop th:nth-child(8),.supplier-desktop td:nth-child(8){white-space:nowrap}
 .supplier-modal-fields em{font-style:normal;color:#d4380d}
 .supplier-modal-actions{display:flex;justify-content:flex-end;gap:12px}
 .supplier-modal-alert{margin-bottom:12px}

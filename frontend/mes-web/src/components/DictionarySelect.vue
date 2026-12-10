@@ -12,7 +12,7 @@ watch([()=>props.dictCode,()=>props.modelValue],load,{immediate:true})
 </script>
 <template>
 <div class="dict-select-control">
- <a-select show-search option-filter-prop="label" :value="modelValue==null?undefined:String(modelValue)"
+ <a-select show-search option-filter-prop="label" :value="modelValue==null||modelValue===''?undefined:String(modelValue)"
   :options="items.map(item=>({value:item.value,label:item.label,disabled:item.disabled}))"
   :placeholder="placeholder??'请选择'" :loading="loading" :disabled="disabled||!!error" :allow-clear="!required"
   style="width:100%" @change="(value:unknown)=>emit('update:modelValue',value==null?null:String(value))"/>

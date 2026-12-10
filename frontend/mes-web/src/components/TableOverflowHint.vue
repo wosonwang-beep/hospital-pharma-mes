@@ -12,7 +12,7 @@ function measure(){
  if(overflow.value&&scroller){for(const [key,value] of [['tabindex','0'],['aria-label','数据表格，可使用左右方向键滚动']])if(!scroller.hasAttribute(key!)){scroller.setAttribute(key!,value!);owned.add(key!)}}
  else restore()
 }
-onMounted(()=>{resize=new ResizeObserver(measure);if(host.value)resize.observe(host.value);mutation=new MutationObserver(measure);if(host.value)mutation.observe(host.value,{childList:true,subtree:true});measure()})
+onMounted(()=>{if(typeof ResizeObserver!=='undefined'){resize=new ResizeObserver(measure);if(host.value)resize.observe(host.value)}if(typeof MutationObserver!=='undefined'){mutation=new MutationObserver(measure);if(host.value)mutation.observe(host.value,{childList:true,subtree:true})}measure()})
 onBeforeUnmount(()=>{resize?.disconnect();mutation?.disconnect();restore()})
 </script>
 <template><div ref="host" class="table-overflow-region"><p v-if="overflow" class="table-overflow-hint">{{message}}</p><slot/></div></template>
