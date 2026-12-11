@@ -25,7 +25,7 @@ const selectOptions=computed(()=>{
 })
 let pendingKey=idempotencyKey(),pendingBody=''
 let returnFocus:HTMLElement|null=null
-function restoreFocus(){if(returnFocus?.isConnected)returnFocus.focus();returnFocus=null}
+function restoreFocus(){const target=returnFocus;if(modalOpen.value)return;returnFocus=null;const anotherModal=[...document.querySelectorAll<HTMLElement>('.ant-modal-wrap')].some(w=>!w.querySelector('#supplier-modal-form')&&w.getClientRects().length>0&&getComputedStyle(w).visibility!=='hidden');if(!anotherModal&&target?.isConnected)target.focus()}
 async function search(keyword=''){
  if(!auth.can('master:supplier:view'))return
  try{
@@ -124,7 +124,7 @@ async function revoke(){
  }catch(e){revokeError.value=e instanceof Error&&!axios.isAxiosError(e)?e.message:errorMessage(e)}
  finally{busy.value=false}
 }
-watch(modalOpen,(isOpen)=>{if(isOpen)void nextTick().then(()=>requestAnimationFrame(()=>document.querySelector<HTMLInputElement>('#supplier-modal-form .ant-select-selection-search-input')?.focus()));else{const target=returnFocus;if(target)window.setTimeout(()=>{if(!modalOpen.value&&target.isConnected)target.focus()},450)}})
+watch(modalOpen,(isOpen)=>{if(isOpen)void nextTick().then(()=>requestAnimationFrame(()=>document.querySelector<HTMLInputElement>('#supplier-modal-form .ant-select-selection-search-input')?.focus()));})
 watch(()=>props.materialId,()=>{modalOpen.value=false;revokeOpen.value=false;void load()},{immediate:true})
 </script>
 
@@ -142,7 +142,7 @@ watch(()=>props.materialId,()=>{modalOpen.value=false;revokeOpen.value=false;voi
   <div v-if="canWrite" class="supplier-row-actions"><a-button type="link" @click="(event:MouseEvent)=>openEdit(item,event)">编辑</a-button><a-button type="link" danger :disabled="!item.approved" @click="requestRevoke(item)">撤销</a-button></div>
  </div></div>
  <a-empty v-if="!items.length" description="暂无供应商关系"/>
- <a-modal :open="modalOpen&&canWrite" centered :width="'min(620px, calc(100vw - 24px))'" :closable="!busy" :mask-closable="false" :title="editingId?'编辑供应商关联':'新增供应商关联'" @cancel="cancel" @after-close="restoreFocus">
+ <a-modal :open="modalOpen&&canWrite" centered :width="'min(620px, calc(100vw - 24px))'" :closable="!busy" :mask-closable="false" :title="editingId?'编辑供应商关联':'新增供应商关联'" @cancel="cancel" :after-close="restoreFocus" :focus-trigger-after-close="false">
   <a-alert v-if="modalError" type="error" :message="modalError" show-icon class="supplier-modal-alert"/>
   <a-alert v-if="conflict" type="warning" message="关系已发生变化，当前输入已保留；请核对后重试。" show-icon class="supplier-modal-alert"/>
   <form id="supplier-modal-form" class="supplier-modal-fields" @submit.prevent="save">

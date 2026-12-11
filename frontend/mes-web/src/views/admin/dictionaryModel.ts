@@ -13,3 +13,16 @@ export const structureLabel:Record<DictionaryStructure,string>={FLAT:'平级结�
 export async function dictionaryOptions(code:string,selectedValue?:string|null):Promise<DictionaryOption[]>{
  return api<DictionaryOption[]>({url:'/dictionary-options/'+encodeURIComponent(code),params:{selectedValue:selectedValue||undefined}})
 }
+
+/** Resolve current and inactive selected labels through the business options API. */
+export async function dictionaryLabels(code:string,selectedValues:readonly string[]=[]):Promise<Record<string,string>>{
+ const values=[...new Set(selectedValues.filter(value=>value!==''))]
+ const options=await dictionaryOptions(code,values[0])
+ const labels:Record<string,string>=Object.fromEntries(options.map(option=>[option.value,option.label]))
+ const missing=values.filter(value=>!Object.prototype.hasOwnProperty.call(labels,value))
+ await Promise.all(missing.map(async value=>{
+  const selected=(await dictionaryOptions(code,value)).find(option=>option.value===value)
+  if(selected)labels[value]=selected.label
+ }))
+ return labels
+}

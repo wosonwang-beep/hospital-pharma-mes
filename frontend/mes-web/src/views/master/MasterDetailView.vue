@@ -29,7 +29,7 @@ async function loadDictLabels(){
  const map:Record<string,Record<string,string>>={}
  for(const f of def.value.fields){
   if(!f.dictCode)continue
-  try{const opts=await dictionaryOptions(f.dictCode);map[f.dictCode]=Object.fromEntries(opts.map(o=>[o.value,o.label]))}catch{map[f.dictCode]={}}
+  try{const opts=await dictionaryOptions(f.dictCode,form[f.key]==null?null:String(form[f.key]));map[f.dictCode]=Object.fromEntries(opts.map(o=>[o.value,o.label]))}catch{map[f.dictCode]={}}
  }
  dictLabels.value=map
 }
@@ -37,8 +37,8 @@ function displayReadValue(f:{key:string;dictCode?:string}){
  const v=form[f.key]
  if(v===null||v===undefined||v==='')return '—'
  const raw=String(v)
+ if(f.dictCode)return dictLabels.value[f.dictCode]?.[raw]??raw
  if(statusLabel[raw])return statusLabel[raw]
- if(f.dictCode){const mapped=dictLabels.value[f.dictCode]?.[raw];if(mapped&&mapped!==raw&&!/^[A-Z0-9_]+$/.test(mapped))return mapped}
  return raw
 }
 async function load(){error.value='';conflict.value=false;invalidFields.value={};skipLeaveGuard.value=false;record.value=null;for(const k of Object.keys(form))delete form[k];reason.value='';try{if(!create.value)record.value=await api<MasterRecord>({url:`/${def.value.key}/${route.params.id}`});for(const f of def.value.fields){const value=record.value?.[f.key];form[f.key]=typeof value==='string'||typeof value==='number'?value:f.kind==='number'?0:null}baseline.value=JSON.stringify({form,reason:reason.value});void loadDictLabels()}catch(e){error.value=errorMessage(e)}}
