@@ -9,4 +9,10 @@ public class RuntimeFormEntity extends com.hospital.mes.masterdata.infrastructur
  private Integer occurrenceNo; public Integer getOccurrenceNo(){return occurrenceNo;} public void setOccurrenceNo(Integer v){occurrenceNo=v;}
  private Integer revision; public Integer getRevision(){return revision;} public void setRevision(Integer v){revision=v;}
  private Long submittedBy; public Long getSubmittedBy(){return submittedBy;} public void setSubmittedBy(Long v){submittedBy=v;}
+ private String subBatchLabel; public String getSubBatchLabel(){return subBatchLabel;} public void setSubBatchLabel(String v){subBatchLabel=v;}
+ private java.math.BigDecimal subBatchQty; public java.math.BigDecimal getSubBatchQty(){return subBatchQty;} public void setSubBatchQty(java.math.BigDecimal v){subBatchQty=v;}
+ private Long equipmentId; public Long getEquipmentId(){return equipmentId;} public void setEquipmentId(Long v){equipmentId=v;}
+ private java.time.LocalDateTime voidedAt; public java.time.LocalDateTime getVoidedAt(){return voidedAt;} public void setVoidedAt(java.time.LocalDateTime v){voidedAt=v;}
+ private Long voidedBy; public Long getVoidedBy(){return voidedBy;} public void setVoidedBy(Long v){voidedBy=v;}
+ private String voidReason; public String getVoidReason(){return voidReason;} public void setVoidReason(String v){voidReason=v;}
 }

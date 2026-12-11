@@ -27,9 +27,13 @@ const canEdit=computed(()=>!readonly.value&&!legacy.value&&auth.can('ebr:templat
 const statusLabels:Record<string,string>={DRAFT:'草稿',PUBLISHED:'已发布',INACTIVE:'已停用'}
 
 const businessOptions:BusinessOption[]=[
+ {key:'BATCH_BASIC',title:'批次基本信息摘要',kind:'BATCH_BASIC',flowCode:'BASIC',flowName:'批次基本信息',archiveStage:'PRODUCTION_REVIEW',note:'批号、品名、规格、批量与车间基础抬头'},
  {key:'ORDER',title:'生产指令',kind:'PRODUCTION_ORDER',flowCode:'PREP',flowName:'生产准备与物料',archiveStage:'PRODUCTION_REVIEW',note:'生产管理原始记录'},
+ {key:'PROCESS_INSTRUCTIONS',title:'生产工艺规程与冻结参数',kind:'PROCESS_INSTRUCTIONS',flowCode:'PREP',flowName:'生产准备与物料',archiveStage:'PRODUCTION_REVIEW',note:'冻结的工艺路线与工序参数规定'},
+ {key:'CLEARANCE',title:'清场记录',kind:'CLEARANCE',flowCode:'PREP',flowName:'生产准备与物料',archiveStage:'PRODUCTION_REVIEW',note:'工序清场及复核签名原始记录'},
  {key:'MATERIAL_REQUEST',title:'领料申请单',kind:'MATERIAL_REQUESTS',flowCode:'PREP',flowName:'生产准备与物料',archiveStage:'PRODUCTION_REVIEW',note:'WMS 原始领料申请'},
  {key:'MATERIAL_ISSUE',title:'原辅料出库单',kind:'MATERIAL_ISSUES',flowCode:'PREP',flowName:'生产准备与物料',archiveStage:'PRODUCTION_REVIEW',note:'WMS 原始出库记录'},
+ {key:'MATERIAL_RETURN',title:'退料记录',kind:'MATERIAL_RETURNS',flowCode:'PREP',flowName:'生产准备与物料',archiveStage:'PRODUCTION_REVIEW',note:'WMS 生产余料退库原始记录'},
  {key:'CHARGE',title:'投料记录',kind:'CHARGES',flowCode:'SUMMARY',flowName:'物料平衡及生产总结',archiveStage:'PRODUCTION_REVIEW',note:'生产执行实际投料'},
  {key:'INSPECTION_REQUEST',title:'请验单',kind:'INSPECTION_REQUESTS',flowCode:'QUALITY',flowName:'检验与质量记录',archiveStage:'QA_REVIEW',note:'QC 成品请验原始记录'},
  {key:'SAMPLING',title:'取样记录',kind:'SAMPLING_RECORDS',flowCode:'QUALITY',flowName:'检验与质量记录',archiveStage:'QA_REVIEW',note:'QC 成品取样原始记录'},
@@ -57,7 +61,9 @@ const selectedEntry=computed(()=>definition.value.entries.find(e=>e.code===selec
 const selectedOperation=computed(()=>reference.value?.operationChoices.find(o=>o.id===processOperationId.value)??null)
 const availableForms=computed(()=>reference.value?.definition.forms.filter(f=>f.operationDefId===processOperationId.value)??[])
 const usedForms=computed(()=>new Set(definition.value.entries.filter(e=>e.kind==='FORM').map(e=>e.formCode)))
+const usedBusinessKinds=computed(()=>new Set(definition.value.entries.filter(e=>e.kind!=='FORM').map(e=>e.kind)))
 const isExistingDraft=computed(()=>record.value?.status==='DRAFT')
+const isPublished=computed(()=>record.value?.status==='PUBLISHED')
 
 function groupCount(type:BookFlowType,code:string){return definition.value.entries.filter(e=>e.flowType===type&&e.flowCode===code).length}
 function selectFlow(flow:FlowNode){selectedFlowKey.value=flow.key;selectedEntryCode.value=''}
@@ -127,6 +133,14 @@ async function publish(){
  catch(e){error.value=errorMessage(e)}
  finally{busy.value=false}
 }
+async function deactivate(){
+ if(!record.value||record.value.status!=='PUBLISHED'||!auth.can('ebr:template:publish'))return
+ if(!reason.value.trim()){error.value='停用前请填写操作原因';return}
+ busy.value=true;error.value=''
+ try{record.value=await bookApi.transition(record.value,'deactivate',reason.value.trim());notice.value='批记录目录模板已停用，现在可发布同工艺的新修订版本。'}
+ catch(e){error.value=errorMessage(e)}
+ finally{busy.value=false}
+}
 
 function openProcessForms(){
  if(!reference.value){error.value='请先选择已生效的工序表单版本';return}
@@ -151,19 +165,21 @@ function addProcessForms(){
 function openBusiness(){selectedBusinessKeys.value=[];businessModal.value=true}
 function addBusiness(){
  for(const key of selectedBusinessKeys.value){
-  const item=businessOptions.find(o=>o.key===key);if(!item?.kind||item.disabled)continue
-  const entry=newBookEntry(nextOrder(),'BUSINESS',item.flowCode,item.flowName,item.kind)
+  const item=businessOptions.find(o=>o.key===key);if(!item?.kind||item.disabled||usedBusinessKinds.value.has(item.kind))continue
+  const flowType:BookFlowType=item.flowCode==='BASIC'?'SYSTEM':'BUSINESS'
+  const entry=newBookEntry(nextOrder(),flowType,item.flowCode,item.flowName,item.kind)
   entry.code=uniqueEntryCode(item.kind)
-  entry.title=item.title;entry.archiveStage=item.archiveStage;entry.applicability=item.key==='ATTACHMENTS'?'按需生成':'始终适用'
+  entry.title=item.title;entry.archiveStage=item.archiveStage;entry.applicability=['ATTACHMENTS','MATERIAL_RETURNS','QUALITY_INVESTIGATIONS'].includes(item.kind)?'按需生成':'始终适用'
+  if(['ATTACHMENTS','MATERIAL_RETURNS','QUALITY_INVESTIGATIONS'].includes(item.kind)){entry.required=false;entry.minCount=0}
   definition.value.entries.push(entry)
  }
  businessModal.value=false
 }
 function removeEntry(entry:BookEntry){if(!canEdit.value)return;definition.value.entries.splice(definition.value.entries.indexOf(entry),1);selectedEntryCode.value=''}
 function moveEntry(entry:BookEntry,delta:number){
- const ordered=[...definition.value.entries].sort((a,b)=>a.order-b.order)
- const from=ordered.indexOf(entry),to=from+delta;if(from<0||to<0||to>=ordered.length)return
- const other=ordered[to]!,order=entry.order;entry.order=other.order;other.order=order
+ const scoped=currentEntries.value
+ const from=scoped.indexOf(entry),to=from+delta;if(from<0||to<0||to>=scoped.length)return
+ const other=scoped[to]!,order=entry.order;entry.order=other.order;other.order=order
 }
 function sourceLabel(entry:BookEntry){return entry.kind==='FORM'?'工序表单':bookKinds[entry.kind]}
 function generationLabel(entry:BookEntry){return entry.kind==='FORM'?'自动引用':entry.kind==='ATTACHMENTS'?'按需关联':'业务关联'}
@@ -189,10 +205,11 @@ onMounted(load)
    </p>
   </div>
   <a-space wrap>
-   <a-button @click="previewOpen=true">预览</a-button>
-   <a-button v-if="canEdit" :loading="busy" @click="save">保存</a-button>
    <a-button v-if="canEdit&&isExistingDraft&&auth.can('ebr:template:publish')" type="primary" :loading="busy" @click="publish">发布</a-button>
+   <a-button v-if="canEdit" :type="isExistingDraft?'default':'primary'" :loading="busy" @click="save">保存</a-button>
+   <a-button @click="previewOpen=true">预览</a-button>
    <a-button @click="close">关闭</a-button>
+   <a-button v-if="isPublished&&auth.can('ebr:template:publish')" danger :loading="busy" @click="deactivate">停用</a-button>
   </a-space>
  </header>
 
@@ -264,11 +281,11 @@ onMounted(load)
   </aside>
  </section>
 
- <a-card v-if="canEdit" title="版本原因" class="form-section reason-card">
-  <label><span>操作原因</span><a-textarea v-model:value="reason" :rows="2" maxlength="1000" placeholder="填写本次模板新版本或发布原因"/></label>
+ <a-card v-if="canEdit||(isPublished&&auth.can('ebr:template:publish'))" title="版本原因" class="form-section reason-card">
+  <label><span>操作原因</span><a-textarea v-model:value="reason" :rows="2" maxlength="1000" placeholder="填写本次模板新版本、发布或停用原因"/></label>
  </a-card>
 
- <a-modal v-model:open="processModal" title="添加工序表单" width="720px" ok-text="确定" @ok="addProcessForms">
+ <a-modal v-model:open="processModal" title="添加工序表单" width="720px">
   <div class="modal-form"><label><span>选择工序</span><a-select v-model:value="processOperationId" :options="reference?.operationChoices.map(o=>({value:o.id,label:o.operationCode+' '+o.operationName}))"/></label></div>
   <a-table :data-source="availableForms" row-key="formCode" :pagination="false" size="small">
    <a-table-column title="" width="50"><template #default="{record:form}"><a-checkbox :checked="selectedFormCodes.includes(form.formCode)" :disabled="usedForms.has(form.formCode)" @change="(e:any)=>selectedFormCodes=e.target.checked?[...selectedFormCodes,form.formCode]:selectedFormCodes.filter(c=>c!==form.formCode)"/></template></a-table-column>
@@ -276,16 +293,18 @@ onMounted(load)
    <a-table-column title="表单编码" data-index="formCode"/>
    <a-table-column title="字段数" width="90"><template #default="{record:form}">{{form.fields.length}}</template></a-table-column>
   </a-table>
+  <template #footer><a-space><a-button type="primary" @click="addProcessForms">确定</a-button><a-button @click="processModal=false">取消</a-button></a-space></template>
  </a-modal>
 
- <a-modal v-model:open="businessModal" title="添加业务单据" width="760px" ok-text="确定" @ok="addBusiness">
+ <a-modal v-model:open="businessModal" title="添加业务单据" width="760px">
   <a-alert type="info" show-icon message="EBR 只引用各模块已经产生的原始业务记录，不在此重新创建业务单据。"/>
   <div class="business-list">
-   <label v-for="item in businessOptions" :key="item.key" :class="{disabled:item.disabled}">
-    <a-checkbox :checked="selectedBusinessKeys.includes(item.key)" :disabled="item.disabled" @change="(e:any)=>selectedBusinessKeys=e.target.checked?[...selectedBusinessKeys,item.key]:selectedBusinessKeys.filter(k=>k!==item.key)"/>
-    <span><b>{{item.title}}</b><small>{{item.note||'已接入原始业务记录'}}</small></span>
+   <label v-for="item in businessOptions" :key="item.key" :class="{disabled:item.disabled||(!!item.kind&&usedBusinessKinds.has(item.kind))}">
+    <a-checkbox :checked="selectedBusinessKeys.includes(item.key)||(!!item.kind&&usedBusinessKinds.has(item.kind))" :disabled="item.disabled||(!!item.kind&&usedBusinessKinds.has(item.kind))" @change="(e:any)=>selectedBusinessKeys=e.target.checked?[...selectedBusinessKeys,item.key]:selectedBusinessKeys.filter(k=>k!==item.key)"/>
+    <span><b>{{item.title}}</b><small>{{item.kind&&usedBusinessKinds.has(item.kind)?'已加入目录':(item.note||'已接入原始业务记录')}}</small></span>
    </label>
   </div>
+  <template #footer><a-space><a-button type="primary" @click="addBusiness">确定</a-button><a-button @click="businessModal=false">取消</a-button></a-space></template>
  </a-modal>
 
  <a-modal v-model:open="previewOpen" title="批记录目录模板预览" width="820px" :footer="null">

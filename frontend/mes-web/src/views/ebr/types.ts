@@ -58,6 +58,8 @@ export interface EbrForm {
  sequenceNo:number
  fields:Array<EbrField>
  canvasDocument?:EbrCanvasDocument|null
+ allowSubBatch?:boolean
+ subBatchUnit?:string|null
 }
 export interface EbrRule {
  ruleCode:string

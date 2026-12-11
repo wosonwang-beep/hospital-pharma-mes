@@ -5,7 +5,8 @@ import {bookApi} from '../../api/ebrBook'
 import {useAuthStore} from '../../stores/auth'
 import {errorMessage} from '../../api/http'
 import PdfPreview from '../../components/printing/PdfPreview.vue'
-import {bookEntryGroup,bookStates,mayFormal,type BatchBook,type BookItem,type BookPdf} from './bookModel'
+import {productionTime} from '../production/productionPresentation'
+import {bookEntryGroup,bookKinds,bookStates,mayFormal,type BatchBook,type BookItem,type BookKind,type BookPdf} from './bookModel'
 
 const route=useRoute(),router=useRouter(),auth=useAuthStore()
 const book=ref<BatchBook|null>(null),selected=ref(''),busy=ref(false),error=ref('')
@@ -116,7 +117,7 @@ watch(()=>route.params.id,()=>{blob.value=null;pdfOpen.value=false;selected.valu
 
     <article v-for="doc in current?.documents" :key="doc.sourceType+'-'+doc.sourceId" class="source-document">
      <div class="source-head">
-      <div><h3>{{doc.title}}</h3><span>原始来源：{{doc.sourceType}} · 来源版本 {{doc.sourceVersion||'不可变证据'}}</span></div>
+      <div><h3>{{doc.title}}<a-tag v-if="doc.subBatchLabel" color="blue" style="margin-left:8px">{{doc.subBatchLabel}}</a-tag></h3><span>原始来源：{{bookKinds[doc.sourceType as BookKind]||doc.sourceType}} · 来源版本 {{doc.sourceVersion||'不可变证据'}}<template v-if="doc.subBatchQty"> · 本亚批数量 {{doc.subBatchQty}}</template></span></div>
       <a-button v-if="doc.url&&doc.sourceType!=='ATTACHMENTS'" :disabled="busy" @click="router.push(doc.url!)">{{doc.formId&&(auth.can('ebr:form:edit')||auth.can('ebr:review:verify')||auth.can('ebr:review:approve'))?'填写 / 复核':'查看原记录'}}</a-button>
      </div>
      <div class="record-table-scroll">
@@ -125,7 +126,8 @@ watch(()=>route.params.id,()=>{blob.value=null;pdfOpen.value=false;selected.valu
        <tbody><tr v-for="(row,index) in doc.rows" :key="index"><td v-for="(value,cell) in row" :key="cell">{{value||'未记录'}}</td></tr></tbody>
       </table>
      </div>
-     <p v-if="doc.signatureIds" class="signature-note">电子签名记录：{{doc.signatureIds.length?doc.signatureIds.join('、'):'未签署'}}。EBR 只展示原签名证据，不重新生成签名。</p>
+     <p v-if="doc.signatureDetails&&doc.signatureDetails.length" class="signature-note">电子签名记录：{{doc.signatureDetails.map(s=>`${s.signerName}（${s.meaning}${s.signedAt?' · '+productionTime(s.signedAt):''}）`).join('；')}}。EBR 只展示原签名证据，不重新生成签名。</p>
+     <p v-else-if="doc.signatureIds" class="signature-note">电子签名记录：{{doc.signatureIds.length?doc.signatureIds.join('、'):'未签署'}}。EBR 只展示原签名证据，不重新生成签名。</p>
     </article>
    </section>
   </div>
@@ -139,8 +141,12 @@ watch(()=>route.params.id,()=>{blob.value=null;pdfOpen.value=false;selected.valu
     </template>
    </div>
    <p class="archive-hint">正式归档要求全部必需记录完成并满足既有 QA 审核条件；后续更正会形成新的归档产物，历史 PDF 保留。</p>
-   <a-table :scroll="{x:650}" row-key="id" :data-source="history" :pagination="false" :columns="[{title:'归档产物',dataIndex:'id'},{title:'类型',dataIndex:'archive_kind'},{title:'归档时间',dataIndex:'created_at'},{title:'操作',key:'action'}]">
-    <template #bodyCell="{column,record}"><a-button v-if="column.key==='action'" type="link" :disabled="busy" @click="openPdf(record)">在线预览 / 重打</a-button></template>
+   <a-table :scroll="{x:650}" row-key="id" :data-source="history" :pagination="false" :columns="[{title:'归档产物',dataIndex:'id'},{title:'类型',key:'archive_kind'},{title:'归档时间',key:'created_at'},{title:'操作',key:'action'}]">
+    <template #bodyCell="{column,record}">
+     <a-tag v-if="column.key==='archive_kind'" :color="record.archive_kind==='FINAL'?'green':'blue'">{{record.archive_kind==='FINAL'?'正式归档':'审核副本'}}</a-tag>
+     <span v-else-if="column.key==='created_at'">{{productionTime(record.created_at)}}</span>
+     <a-button v-else-if="column.key==='action'" type="link" :disabled="busy" @click="openPdf(record)">在线预览 / 重打</a-button>
+    </template>
    </a-table>
   </a-card>
  </template>

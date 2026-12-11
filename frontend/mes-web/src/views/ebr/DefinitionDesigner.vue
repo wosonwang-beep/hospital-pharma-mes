@@ -272,13 +272,28 @@ function addRule(){
  let n=props.definition.rules.length+1
  props.definition.rules.push({ruleCode:'RULE'+n,formCode:selectedForm.value?.formCode??null,fieldCode:selectedField.value?.fieldCode??null,ruleType:'VALIDATION',triggerPoint:'ON_SUBMIT',expression:'true',severity:'BLOCK',errorCode:null,messageTemplate:null,deviationTrigger:false,activeFlag:true})
 }
+function removeUnsavedRule(code:string){
+ if(!props.editable||props.savedDefinition.rules.some(x=>x.ruleCode===code))return
+ const idx=props.definition.rules.findIndex(x=>x.ruleCode===code)
+ if(idx>=0)props.definition.rules.splice(idx,1)
+}
 function addSignature(){
  if(!props.editable||!selectedForm.value)return
  props.definition.signatureRules.push({objectScope:'FORM',objectCode:selectedForm.value.formCode,meaning:'VERIFY',requiredRole:'',reauthRequired:true,sequenceNo:props.definition.signatureRules.length+1,invalidateOnChange:true})
 }
+function removeSignature(index:number){
+ if(!props.editable)return
+ props.definition.signatureRules.splice(index,1)
+ props.definition.signatureRules.forEach((r,i)=>r.sequenceNo=i+1)
+}
 function addReview(){
  if(!props.editable||!selectedForm.value)return
  props.definition.reviewRules.push({objectScope:'FORM',objectCode:selectedForm.value.formCode,reviewType:'VERIFY',requiredRole:'',independentUserRequired:true,sequenceNo:props.definition.reviewRules.length+1})
+}
+function removeReview(index:number){
+ if(!props.editable)return
+ props.definition.reviewRules.splice(index,1)
+ props.definition.reviewRules.forEach((r,i)=>r.sequenceNo=i+1)
 }
 
 watch(()=>selectedFormIndex.value,()=>void mountEditor())
@@ -402,6 +417,8 @@ onBeforeUnmount(()=>{roleRequest++;editorMountGeneration++;capture();editor?.des
               <label><span>表单名称</span><a-input v-model:value="selectedForm.formName" :disabled="!editable"/></label>
               <label><span>表单编码</span><a-input v-model:value="selectedForm.formCode" :disabled="!editable||!!savedForm"/></label>
               <label><span>关联工序</span><a-select v-model:value="selectedForm.operationDefId" :disabled="!editable" :options="operationChoices.map(o=>({value:o.id,label:o.operationName+'（'+o.operationCode+'）'}))"/></label>
+              <label><span>允许分亚批</span><a-switch :checked="!!selectedForm.allowSubBatch" :disabled="!editable" @change="(checked:boolean)=>{selectedForm!.allowSubBatch=checked;if(checked&&!selectedForm!.subBatchUnit)selectedForm!.subBatchUnit='锅'}"/></label>
+              <label v-if="selectedForm.allowSubBatch"><span>亚批称呼</span><a-select v-model:value="selectedForm.subBatchUnit" :disabled="!editable" :options="[{value:'锅',label:'锅（提取/配液）'},{value:'柜',label:'柜（灭菌/干燥）'},{value:'批',label:'批（分批）'},{value:'罐',label:'罐（储罐/发酵）'}]" /></label>
               <label><span>Schema</span><a-input v-model:value="selectedForm.schemaVersion" :disabled="!editable"/></label>
               <a-button v-if="editable&&!savedForm" danger block @click="removeNewForm">删除未保存表单</a-button>
             </div>
@@ -412,17 +429,17 @@ onBeforeUnmount(()=>{roleRequest++;editorMountGeneration++;capture();editor?.des
               <a-alert v-if="roleError" type="error" :message="roleError" show-icon><template #action><a-button size="small" @click="loadRoleOptions(roleKeyword)">重试加载角色</a-button></template></a-alert>
               <div class="rules-head"><strong>校验/计算规则</strong><a-button v-if="editable" size="small" aria-label="添加校验或计算规则" @click="addRule">＋</a-button></div>
               <div v-for="rule in definition.rules.filter(r=>!r.cppConfigJson)" :key="rule.ruleCode" class="rule-card">
-                <div><b>{{rule.ruleCode}}</b><span>{{rule.ruleType}}</span></div>
+                <div><b>{{rule.ruleCode}}</b><span>{{rule.ruleType}}</span><a-button v-if="editable&&!savedDefinition.rules.some(x=>x.ruleCode===rule.ruleCode)" type="text" danger size="small" aria-label="删除规则" @click="removeUnsavedRule(rule.ruleCode)">×</a-button></div>
                 <a-input v-model:value="rule.expression" :aria-label="rule.ruleCode+'表达式'" :disabled="!editable" size="small"/>
               </div>
               <div class="rules-head"><strong>电子签名规则</strong><a-button v-if="editable" size="small" aria-label="添加电子签名规则" @click="addSignature">＋</a-button></div>
               <div v-for="(rule,index) in definition.signatureRules" :key="index" class="rule-card">
-                <div><b>{{rule.objectCode}}</b><span>{{rule.meaning}}</span></div>
+                <div><b>{{rule.objectCode}}</b><a-select v-if="editable" v-model:value="rule.meaning" size="small" style="width:92px" :options="[{value:'VERIFY',label:'复核'},{value:'APPROVE',label:'批准'}]"/><span v-else>{{rule.meaning==='APPROVE'?'批准':'复核'}}</span><a-button v-if="editable" type="text" danger size="small" aria-label="删除签名规则" @click="removeSignature(index)">×</a-button></div>
                 <RolePicker v-model:role-id="rule.requiredRoleId" :editable="editable" :options="roleOptions" :loading="roleLoading" :legacy-code="rule.requiredRole" :code-snapshot="rule.roleCodeSnapshot" :name-snapshot="rule.roleNameSnapshot" @search="loadRoleOptions"/>
               </div>
               <div class="rules-head"><strong>复核规则</strong><a-button v-if="editable" size="small" aria-label="添加复核规则" @click="addReview">＋</a-button></div>
               <div v-for="(rule,index) in definition.reviewRules" :key="index" class="rule-card">
-                <div><b>{{rule.objectCode}}</b><span>{{rule.reviewType}}</span></div>
+                <div><b>{{rule.objectCode}}</b><a-select v-if="editable" v-model:value="rule.reviewType" size="small" style="width:92px" :options="[{value:'VERIFY',label:'复核'},{value:'APPROVE',label:'批准'}]"/><span v-else>{{rule.reviewType==='APPROVE'?'批准':'复核'}}</span><a-button v-if="editable" type="text" danger size="small" aria-label="删除复核规则" @click="removeReview(index)">×</a-button></div>
                 <RolePicker v-model:role-id="rule.requiredRoleId" :editable="editable" :options="roleOptions" :loading="roleLoading" :legacy-code="rule.requiredRole" :code-snapshot="rule.roleCodeSnapshot" :name-snapshot="rule.roleNameSnapshot" @search="loadRoleOptions"/>
               </div>
             </div>

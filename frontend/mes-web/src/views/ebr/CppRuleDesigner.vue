@@ -64,6 +64,21 @@ function addRule(){
  selectedRuleCode.value=rule.ruleCode
  message.success('已新增CPP规则，请配置条件')
 }
+function removeRule(rule:EbrRule){
+ if(!props.editable)return
+ const idx=props.definition.rules.indexOf(rule)
+ if(idx<0)return
+ props.definition.rules.splice(idx,1)
+ if(selectedRuleCode.value===rule.ruleCode)selectedRuleCode.value=cppRules.value[0]?.ruleCode??''
+ message.success('已移除该CPP规则')
+}
+function quickUseField(f:EbrField){
+ if(!props.editable||!selectedRule.value||!config.value.groups.length)return
+ const group=config.value.groups[0]!
+ const empty=group.conditions.find(c=>!c.fieldCode||c.value.trim()==='')
+ if(empty){empty.fieldCode=f.fieldCode;normalizeOperator(empty)}
+ else{const c=blankCondition();c.fieldCode=f.fieldCode;normalizeOperator(c);group.conditions.push(c)}
+}
 
 
 function addCondition(group:CppGroup){group.conditions.push(blankCondition())}
@@ -160,7 +175,7 @@ onMounted(async()=>{
     <template v-else>
       <div class="field-search"><a-input v-model:value="fieldKeyword" allow-clear aria-label="搜索当前表单字段" placeholder="按字段名称或编码查找"/></div>
       <div class="field-list">
-        <div v-for="f in visibleCppFields" :key="f.fieldCode" class="field-row">
+        <div v-for="f in visibleCppFields" :key="f.fieldCode" class="field-row" :style="editable&&selectedRule?'cursor:pointer':''" @click="quickUseField(f)">
           <div><b>{{f.label}}</b><small>{{f.fieldCode}}</small></div>
           <span>{{f.fieldType}}</span><em>{{unit(f)||'—'}}</em>
         </div>
@@ -235,6 +250,7 @@ onMounted(async()=>{
       <div v-for="r in cppRules" :key="r.ruleCode" :class="['rule-item',{active:r.ruleCode===selectedRuleCode}]">
         <button type="button" class="rule-select" :aria-current="r.ruleCode===selectedRuleCode?'true':undefined" @click="selectedRuleCode=r.ruleCode"><span><b>{{parseConfig(r)?.name||r.ruleCode}}</b><small>{{r.ruleCode}}</small></span></button>
         <a-switch size="small" v-model:checked="r.activeFlag" :aria-label="'启用规则 '+(parseConfig(r)?.name||r.ruleCode)" :disabled="!editable"/>
+        <a-button v-if="editable" type="text" danger size="small" :aria-label="'删除规则 '+(parseConfig(r)?.name||r.ruleCode)" @click="removeRule(r)"><DeleteOutlined/></a-button>
       </div>
       <p v-if="selectedRule&&editable" class="retention-note">规则停用后仍保留历史受控版本。</p>
     </section>

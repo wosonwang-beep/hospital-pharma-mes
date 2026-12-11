@@ -9,7 +9,7 @@ import static com.hospital.mes.ebr.domain.EbrCommands.*;
 public final class EbrDefinitionRules {
     public static final Set<String> FIELD_TYPES=Set.of("NUMBER","TEXT","TEXTAREA","ENUM","MULTI_ENUM","BOOLEAN","DATE","TIME","DATETIME","BARCODE","MATERIAL_LOT","CONTAINER","EQUIPMENT","PERSON","ATTACHMENT","IMAGE","TIMER","CALCULATED","INSTRUMENT_VALUE","SIGNATURE_PLACEHOLDER");
     public static final Set<String> TRIGGERS=Set.of("ON_CHANGE","ON_SAVE","ON_SUBMIT","ON_OPERATION_COMPLETE","ON_BATCH_CLOSE");
-    private static final Set<String> NULLABLE=Set.of("groupCode","unitId","precisionScale","defaultExpr","placeholder","helpText","validationJson","visibilityRuleCode","minOccurs","maxOccurs","operationDefId","formCode","fieldCode","severity","errorCode","messageTemplate","canvasDocument","requiredRole","requiredRoleId","roleCodeSnapshot","roleNameSnapshot","schemaVersion","cppConfigJson");
+    private static final Set<String> NULLABLE=Set.of("groupCode","unitId","precisionScale","defaultExpr","placeholder","helpText","validationJson","visibilityRuleCode","minOccurs","maxOccurs","operationDefId","formCode","fieldCode","severity","errorCode","messageTemplate","canvasDocument","allowSubBatch","subBatchUnit","requiredRole","requiredRoleId","roleCodeSnapshot","roleNameSnapshot","schemaVersion","cppConfigJson");
     private EbrDefinitionRules(){}
     public static String text(String value,int maximum,String path){if(value==null||value.isBlank()||value.length()>maximum)throw new IllegalArgumentException(path+": required, maximum "+maximum);return value.strip();}
     public static void gate(boolean value,String message){if(!value)throw new ComplianceException("LINT_FAILED",message);}
