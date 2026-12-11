@@ -243,6 +243,22 @@ function addOption(){
  f.options.push({optionCode:'OPT'+n,optionLabel:'选项'+n,optionValue:'OPT'+n,sequenceNo:n,activeFlag:true})
  updateCanvasControl()
 }
+function parseValidation(f:EbrField):Record<string,unknown>{
+ if(!f.validationJson)return {}
+ try{const obj=JSON.parse(f.validationJson);return obj&&typeof obj==='object'&&!Array.isArray(obj)?obj as Record<string,unknown>:{}}catch{return {}}
+}
+function validationNum(f:EbrField,key:'min'|'max'|'minLength'|'maxLength'):number|null{
+ const v=parseValidation(f)[key]
+ return typeof v==='number'&&Number.isFinite(v)?v:null
+}
+function setValidationNum(f:EbrField,key:'min'|'max'|'minLength'|'maxLength',value:number|string|null|undefined){
+ if(!props.editable)return
+ const obj=parseValidation(f)
+ if(value===null||value===undefined||value==='')delete obj[key]
+ else{const n=Number(value);if(Number.isFinite(n))obj[key]=n}
+ f.validationJson=Object.keys(obj).length?JSON.stringify(obj):null
+ updateCanvasControl()
+}
 function toolbar(action:string){
  if(!editor||!props.editable||viewMode.value!=='design')return
  const c=editor.command
@@ -391,13 +407,27 @@ onBeforeUnmount(()=>{roleRequest++;editorMountGeneration++;capture();editor?.des
               <label><span>字段编码</span><a-input :value="selectedField.fieldCode" :disabled="!editable||savedField" @update:value="renameNewFieldCode"/></label>
               <label><span>字段类型</span><a-select v-model:value="selectedField.fieldType" :disabled="!editable" :options="Object.entries(fieldLabels).map(([value,label])=>({value,label}))" @change="updateCanvasControl"/></label>
               <label><span>数据来源</span><a-select v-model:value="selectedField.sourceType" :disabled="!editable" :options="[{value:'MANUAL',label:'人工填写'},{value:'SYSTEM',label:'系统自动'},{value:'BARCODE',label:'扫码'},{value:'INSTRUMENT',label:'仪器采集'},{value:'DERIVED',label:'计算派生'}]" @change="updateCanvasControl"/></label>
-              <label><span>数据类型</span><a-input v-model:value="selectedField.dataType" :disabled="!editable"/></label>
               <label><span>单位</span><ProcessLookup v-model="selectedField.unitId" resource="units" label="" allow-clear :disabled="!editable"/></label>
               <label><span>必填</span><a-switch v-model:checked="selectedField.requiredFlag" :disabled="!editable" @change="updateCanvasControl"/></label>
               <label><span>只读</span><a-switch v-model:checked="selectedField.readonlyFlag" :disabled="!editable" @change="updateCanvasControl"/></label>
               <label><span>字段分组</span><a-select v-model:value="selectedField.groupCode" allow-clear :disabled="!editable" :options="allGroups.map(g=>({value:g.groupCode,label:g.title||g.groupCode}))"/></label>
               <label><span>占位提示</span><a-input v-model:value="selectedField.placeholder" :disabled="!editable" @change="updateCanvasControl"/></label>
-              <label><span>校验 JSON</span><a-textarea v-model:value="selectedField.validationJson" :disabled="!editable" :rows="3" placeholder='如 {"min":18,"max":26}'/></label>
+              <template v-if="['NUMBER','TIMER','CALCULATED','INSTRUMENT_VALUE'].includes(selectedField.fieldType)">
+                <label><span>最小值</span><a-input-number :value="validationNum(selectedField,'min')" :disabled="!editable" placeholder="不限" @update:value="(v:number|string|null)=>setValidationNum(selectedField!,'min',v)"/></label>
+                <label><span>最大值</span><a-input-number :value="validationNum(selectedField,'max')" :disabled="!editable" placeholder="不限" @update:value="(v:number|string|null)=>setValidationNum(selectedField!,'max',v)"/></label>
+                <label><span>小数位数</span><a-input-number v-model:value="selectedField.precisionScale" :disabled="!editable" :min="0" :max="6" placeholder="默认"/></label>
+              </template>
+              <template v-else-if="['TEXT','TEXTAREA','BARCODE'].includes(selectedField.fieldType)">
+                <label><span>最小长度</span><a-input-number :value="validationNum(selectedField,'minLength')" :disabled="!editable" :min="0" placeholder="不限" @update:value="(v:number|string|null)=>setValidationNum(selectedField!,'minLength',v)"/></label>
+                <label><span>最大长度</span><a-input-number :value="validationNum(selectedField,'maxLength')" :disabled="!editable" :min="1" placeholder="不限" @update:value="(v:number|string|null)=>setValidationNum(selectedField!,'maxLength',v)"/></label>
+              </template>
+              <details class="advanced-props">
+                <summary>高级技术属性</summary>
+                <div class="property-form" style="margin-top:8px">
+                  <label><span>数据类型</span><a-input v-model:value="selectedField.dataType" :disabled="!editable"/></label>
+                  <label><span>校验 JSON</span><a-textarea v-model:value="selectedField.validationJson" :disabled="!editable" :rows="2" placeholder='如 {"min":18,"max":26}'/></label>
+                </div>
+              </details>
               <template v-if="['ENUM','MULTI_ENUM'].includes(selectedField.fieldType)">
                 <div class="option-box">
                   <div v-for="(option,index) in selectedField.options" :key="option.optionCode" class="option-row">
@@ -467,6 +497,7 @@ onBeforeUnmount(()=>{roleRequest++;editorMountGeneration++;capture();editor?.des
 .canvas-stage{background:#eef2f7;padding:18px 8px;overflow:auto;min-width:0}.canvas-scroll-hint{display:none}.canvas-host{min-height:680px}.canvas-host :deep(canvas){max-width:none}
 .inspector{border-left:1px solid var(--mes-ui-border);padding:8px 12px;background:#fff;overflow:auto}.property-form{display:flex;flex-direction:column;gap:11px}.property-form>label{display:flex;align-items:center;gap:8px;min-width:0}.property-form>label>span{flex:0 0 92px;color:var(--mes-ui-secondary);font-size:12px;white-space:nowrap}.property-form>label :deep(.ant-input),.property-form>label :deep(.ant-select),.property-form>label :deep(.ant-input-number),.property-form>label :deep(.process-lookup){flex:1;min-width:0}.empty-hint{color:var(--mes-ui-secondary);font-size:12px;line-height:1.8;padding:30px 8px;text-align:center}
 .option-box{border:1px solid var(--mes-ui-border);border-radius:6px;padding:8px}.option-row{display:flex;gap:4px;margin-bottom:6px}
+.advanced-props{border:1px dashed var(--mes-ui-border);border-radius:6px;padding:6px 8px;font-size:12px;color:var(--mes-ui-secondary)}.advanced-props summary{cursor:pointer;font-weight:500}
 .rules-panel{display:grid;gap:8px}.rules-head{display:flex;justify-content:space-between;align-items:center;margin-top:8px;padding-top:8px;border-top:1px solid var(--mes-ui-border)}.rule-card{border:1px solid var(--mes-ui-border);border-radius:6px;padding:8px}.rule-card>div{display:flex;justify-content:space-between;gap:8px;font-size:11px;margin-bottom:5px}.rule-card span{color:var(--mes-ui-secondary)}
 @container ebr-designer (max-width:1180px){.designer-grid{grid-template-columns:190px minmax(480px,1fr)}.inspector{grid-column:1/-1;border-left:0;border-top:1px solid var(--mes-ui-border);max-height:none}.property-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
 @container ebr-designer (max-width:760px){.designer-grid{grid-template-columns:1fr}.palette{border-right:0;border-bottom:1px solid var(--mes-ui-border)}.canvas-stage{padding:8px;min-height:520px}.canvas-scroll-hint{display:block;position:sticky;left:0;width:max-content;max-width:100%;margin:0 0 8px;color:var(--mes-ui-secondary);font-size:12px}.property-form{grid-template-columns:1fr}.designer-topbar{align-items:flex-start;height:auto;gap:10px;padding:10px;flex-direction:column}.designer-toolbar{position:sticky;top:0;z-index:2}}

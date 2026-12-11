@@ -54,3 +54,10 @@
 - 不改变既有历史模板与历史批次的 `contentHash` / `definitionHash`；
 - 不物理删除任何业务或受控表单记录；
 - 不修改 `.env`、`application-local.yml`、`application-ci.yml` 或无关未提交文件。
+
+## 4. 补充批准的 4 项完善（2026-12-11 用户回复「4项一起补齐」）
+1. **现场填报分组渲染与系统业务字段自动回填**：`EbrRuntimeModel.render` 返回冻结 `sections` 并对 `SYSTEM` 业务字段（`BATCH_NO` / `PRODUCT_NAME` / `SPECIFICATION` / `OPERATOR`）自动从批次/用户上下文回填；`RuntimeFormView.vue` 按分组渲染并支持只读版式概览。
+2. **批记录实例列表进度与归档状态**：新增 `GET /api/v1/main-batches/book-summaries?batchIds=...`，`ProductionListView.vue`（`/ebr/batches`）展示「批记录进度」与「归档状态」列。
+3. **表单设计器字段校验可视化**：`DefinitionDesigner.vue` 将 `validationJson` 改造为“最小值 / 最大值 / 小数位数 / 长度限制”结构化控件，原始 `dataType` 与 `validationJson` 折叠进高级属性。
+4. **整册电子批记录 9 类业务单据专用多列表格**：`BookSourceAdapter.java` 为领料申请、清场、请验、取样、检验记录、检验报告、偏差、物料平衡、QA 放行输出可读的中文多列表格。
+
