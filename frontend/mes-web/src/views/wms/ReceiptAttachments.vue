@@ -3,6 +3,8 @@ import {computed,ref,watch} from 'vue'
 import {api,http,idempotencyKey} from '../../api/http'
 import {useControlledRequest} from '../../api/controlled'
 import {useAuthStore} from '../../stores/auth'
+import ReadReference from '../master/ReadReference.vue'
+import {receiptDisplayTime} from './receiptLiveRuntime'
 const props=defineProps<{receiptId:string;versionNo:number}>(),emit=defineEmits<{reload:[]}>()
 interface Metadata{id:string;fileName:string;mediaType:string;byteLength:number;sha256:string;uploadedBy:string;uploadedAt:string;recordVersion:number;retentionStatus:string}
 interface Link{id:string;purpose:string;reason:string;attachment:Metadata}
@@ -26,7 +28,7 @@ watch(()=>props.versionNo,()=>request.clear())
 <template><a-card title="随货资料" class="form-section">
  <a-alert v-if="error" :message="error" type="error" show-icon/>
  <a-alert v-if="conflict" message="收货记录已变化，已上传文件和关联输入已保留。请重新加载收货记录后重试关联。" type="warning"><template #action><a-button @click="emit('reload')">重新加载</a-button></template></a-alert>
- <div class="attachment-table"><table><thead><tr><th>文件名</th><th>用途</th><th>大小</th><th>上传人</th><th>上传时间</th><th>SHA256</th><th>操作</th></tr></thead><tbody><tr v-for="row in rows" :key="row.id"><td>{{row.attachment.fileName}}</td><td>{{labels[row.purpose]}}</td><td>{{row.attachment.byteLength}} B</td><td>{{row.attachment.uploadedBy}}</td><td>{{row.attachment.uploadedAt}}</td><td class="hash">{{row.attachment.sha256}}</td><td><a-button type="link" @click="download(row)">下载</a-button></td></tr><tr v-if="!rows.length"><td colspan="7">尚无随货资料</td></tr></tbody></table></div>
+ <div class="attachment-table"><table><thead><tr><th>文件名</th><th>用途</th><th>大小</th><th>上传人</th><th>上传时间</th><th>SHA256</th><th>操作</th></tr></thead><tbody><tr v-for="row in rows" :key="row.id"><td>{{row.attachment.fileName}}</td><td>{{labels[row.purpose]}}</td><td>{{row.attachment.byteLength}} B</td><td><ReadReference field="userId" :value="row.attachment.uploadedBy" :fallback="`人员编号 ${row.attachment.uploadedBy}（姓名读取受限）`"/></td><td>{{receiptDisplayTime(row.attachment.uploadedAt)}}</td><td class="hash">{{row.attachment.sha256}}</td><td><a-button type="link" @click="download(row)">下载</a-button></td></tr><tr v-if="!rows.length"><td colspan="7">尚无随货资料</td></tr></tbody></table></div>
  <form v-if="canLink" @submit.prevent="save"><div class="master-form">
  <label><span class="form-field-label">随货文件</span><span class="file-picker"><input ref="fileInput" type="file" class="sr-only" aria-label="随货文件" :disabled="busy||!!uploaded" @change="select"/><a-button size="small" :disabled="busy||!!uploaded" @click="fileInput?.click()">选择文件</a-button><span class="file-name" :title="file?.name||''">{{file?.name||'未选择文件'}}</span></span></label>
  <label><span class="form-field-label">资料用途</span><select v-model="purpose" class="master-native-input" aria-label="资料用途" :disabled="busy"><option v-for="(label,key) in labels" :key="key" :value="key">{{label}}</option></select></label>

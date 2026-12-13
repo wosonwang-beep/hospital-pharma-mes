@@ -4,6 +4,12 @@
 
 来源：[复审报告](docs/review/MES_PROGRESS_UI_BUSINESS_REVIEW_20261203.md)；[本次执行卡及边界](docs/development/decisions/MES_REVIEW_REMEDIATION_20261203.md)。Planning 计划 `6f1dca6d-55b8-4fb2-bf11-8d4aeb2b4a14` 追加2026-12-03阶段，保留旧历史及工艺修复累计；本文件仍是唯一任务状态台账。
 
+交付授权：2026-12-13 12:34（北京时间）。用户明确要求“提交和推送”。本批按26文件白名单交付main：16应用文件、6新增测试、WMS审查报告、修复结果报告、执行卡和本任务索引。fetch核实本机与origin/main同为012082662953；22个源码/测试文件逐项SHA256与上轮已验证版本相同，复用78唯一用例与最终构建、162张真实截图证据，本次不重跑业务测试。完整G5仍NOT READY、INV02来源权限耦合仍部分保留，不新增ACCEPTED或全套CI通过结论。application-local.yml、.env、私有原始证据和无关工作区文件保留本机；提交及推送结果以本次Git记录和远端核对为准。
+
+修复启动：2026-12-12 17:20（北京时间）。用户明确“修复问题”，按[WMS修复执行卡](docs/development/decisions/MES_WMS_REMEDIATION_20261212.md)处理本轮审查的出库正确性、收货交接、库存/恢复与显示。IN PROGRESS；首次实现及回归尚未完成，复杂跨层集成初始预算120分钟、统一最多20次失败后修复。仅既有批准业务/页面结构内修复，当前main012082662953、5173→8086；保存所有历史接受/停止与application-local用户改动。
+
+审查同步：2026-12-12 14:08（北京时间）。按用户“以产品业务和设计角度审查整个仓库管理模块”完成本轮只读审查：收货、库存、领料申请、出库、退料五入口及请验/取样仓管交接、生产预留和批次追溯；权威main为012082662953，5173→8086。四轮CUAWright实际76张1440/1280原图已逐张/二遍SELF-REVIEW，8知识组11查询、315九维/19WCAG均留档。三项P1为新处方GET来源投影、创建后提交重试重复申请风险、跨单位裸数字比较，均源码确认且未冒称真实事故；现场确认收货查询0/0/1、取消移库原因串调整、原收货/当前库存时点混淆、过期门禁缺解释及状态/长码/追溯可读性。原冻结154格精确58图对应、96缺口保留，追加后174格/76图/98缺口；原ui-ux-audit校验一次退出1，完整写入/409/角色/无障碍仍未齐，整体FAIL / NOT READY。业务实现/数据库业务写/迁移/启停/重启/提交推送0；预存application-local.yml改动未处理。五个整改包和条件风险见[仓库管理产品与设计审查](docs/review/MES_WMS_PRODUCT_DESIGN_REVIEW_20261212.md)；完整私有证据在private-data-audit/wms-product-review-20261212。历史ACCEPTED及R10/655/Q01停止保持，不以旧通过替代本次验收。
+
 交付同步：2026-12-11 23:47（北京时间）。用户明确授权「提交推送合并代码」。本批按9文件白名单归入main：5前端应用文件、1新定向测试、执行卡、修复报告及本任务索引；本机local配置、.env、数据库维护备份、截图及无关历史文件保留本机。已重新读取仓库治理，fetch确认本机main与origin/main在c2be4a1一致；本批6源文件hash与通过复验版本完全相同，分工代码复查无阻断，定向diff及凭证模式检查通过。复用本批build/4单测/35图及时间戳证据，不重跑无关业务写入。远端原基线CI #70已有前端UsersView.time/printAuthAcceptance失败和后端Mes002MigrationContractTest迁移清单77与当前81不一致，仓库契约通过；这些失败在本次提交前已存在，保留事实，未改旧断言/迁移/CI，不宣称全套CI或全系统READY。本次远端结果以对应Git提交与Actions为准。
 
 历史同步：2026-12-11 23:37（北京时间）。按用户指定顺序完成组织/设备中文一致性、1280编码断字及BASIC-013本批当前命名修复：4字典中文标签+1缺失电子秤选项、7工艺空名、17既有资格去前缀并同步10运行绑定；补供应商资格状态表头与两物料子表跨弹窗焦点。24条本批维护时间戳按UTC契约纠正，其他业务字段/人员/有效期/状态/版本/历史证据保持，新增资格授予0。5前端应用+1新测试+2本地配置，0 Java源码/0迁移/0既有断言改动。build退出0、2文件4/4单测、CUAWright35主图（28+4+3）、两页25资格读取和25项时间证明通过；原查询过早观察及其他失败保留，后续定向闭环；登录前3条401如实留记。原JAR/local profile单实例8086健康UP，81迁移校验通过。保守累计7/20。本批定向修复完成并复验，未追加用户ACCEPTED；旧基础001–012接受历史保留。DEMO_SCALE历史身份/旧种子技术码/历史证据旧码、低优先级展示建议及完整非admin/保存/409/生产签署G5未扩展；整体仍IN PROGRESS / NOT READY，R10/655/Q01旧停止保持。未提交推送。见[执行卡](docs/development/decisions/MES_BASIC_VISUAL_FIX_20261211.md)与[修复结果](docs/review/MES_BASIC_VISUAL_FIX_RESULT_20261211.md)。
@@ -1940,3 +1946,15 @@ Desktop Commander单一main：真实Chrome5173/后端8080对HYTEA100及成品链
 - 正式工艺 G5 必需交互项从12项调整为11项（删除用户已取消的额外语音检查），其余11项原 PASS 保留，未修改验证器和任何现有测试断言。清单验证器结果 `PASS: PROCESS-FORMAL-G5-20261107 — IN PROGRESS; screenshots=30 coverage=30`。
 - 正常业务专项已有浏览器、回归、PC页面及角色验证记录；严格全维度 G5 清单另外有54项九维汇总和19项 WCAG 专项 NOT RUN、1条历史HIGH OPEN，不能将完整G5标为READY。后续只核实真正影响正常使用的业务缺口，不增新功能。
 - 本轮不改数据库、Flyway、已签记录、批655生产/QC/QA放行/归档。保留 `application-local.yml` 本地改动。
+
+
+## WMS-REMEDIATION-20261212 收尾记录
+
+- 状态：已实施并完成指定修复验证；完整G5 NOT READY，INV02权限来源耦合仍部分保留。
+- 权威main基线 012082662953b7548b5f4ccdd58b755097f48633；16应用文件、6新测试；不改旧断言/迁移/历史质量与签名数据。
+- 定向回归78唯一PASS（前端54新+13既有、后端11）；R7库存14例重跑PASS但不重复计数；最终vue-tsc/Vite build PASS。
+- CUAWright 5轮162原图，8份逐图SELF-REVIEW、107最新canonical、360配对0违规；原失败图保留，最终限定视觉项闭环。
+- 原validator exit1，91项缺图单元（冻结缺80、补证扩展缺11）及完整交互/几何未覆盖；315维中47 PASS/268 NOT RUN，19 WCAG NOT RUN。
+- 真实业务写入、409/签名/受限角色等未跑，不把内存回归等同集成验收。
+- 报告 docs/review/MES_WMS_REMEDIATION_RESULT_20261212.md；执行卡 docs/development/decisions/MES_WMS_REMEDIATION_20261212.md；证据 private-data-audit/wms-remediation-20261212/audit-manifest.json。
+- 本轮没有commit/push/merge；现有配置与无关文件保持。收尾 2026-12-12T18:56:12.664017+08:00，统一修复7轮/截止19:22:13+08，未新开预算。

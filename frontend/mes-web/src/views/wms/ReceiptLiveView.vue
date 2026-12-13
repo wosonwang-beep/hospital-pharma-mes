@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch, onMounted, onUpdated, nextTick } from 'vue'
+import { computed, reactive, ref, watch, onMounted, onUpdated, onBeforeUnmount, nextTick } from 'vue'
 import { message } from 'ant-design-vue'
 import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
 import { api, errorMessage, type Page } from '../../api/http'
@@ -17,7 +17,6 @@ const unitLabel=(id:string)=>live.label('units',id)
 const locationLabel=(id:string)=>live.label('locations',id)
 const materialInfo=(id:string)=>live.materialCache[id]
 const sourceFor=live.sourceFor
-const warehouseLocations=(id:string)=>Object.values(live.locationRows).filter(x=>String(x.warehouseId)===id).map(x=>String(x.id))
 const can=(permission:string)=>auth.can(permission)
 const canView=can('wms:receipt:view')
 function requirePermission(permission:string){if(!can(permission))throw Error('没有此操作权限')}
@@ -122,7 +121,7 @@ const checkLabels = [
 function blankItem(): Item {
   return {
     id: crypto.randomUUID(),
-    assignmentKey: crypto.randomUUID(), materialCode: '', manufacturerName: '', saved: false, material: '', spec: '', lotNo: '', supplierLotNo: '', manufacturerLotNo: '',
+    assignmentKey: crypto.randomUUID(), materialCode: '', manufacturerName: '', sourceError: '', sourceLoading: false, saved: false, material: '', spec: '', lotNo: '', supplierLotNo: '', manufacturerLotNo: '',
     manufactureDate: '', expiryDate: '', retestDate: '', receivedQty: '', unit: '',
     packageSpec: '', packageCount: 1, location: '', container: '',
     packageCheckPassed: null, sealCheckPassed: null, labelCheckPassed: null,
@@ -145,25 +144,61 @@ const receipts=ref<Receipt[]>([])
 const route=computed(()=>({mode:vueRoute.meta.mode==='create'?'create':vueRoute.meta.mode==='edit'?'edit':vueRoute.meta.mode==='view'?'detail':'list',id:String(vueRoute.params.id||'')}))
 const current=computed(()=>activeReceipt.value)
 const inspectionByItem=ref<Record<string,ReceiptInspectionLink>>({})
+const inspectionReadByItem=ref<Record<string,{status:'loading'|'ready'|'error';error?:string}>>({})
 const generatingInspectionItem=ref('')
+const refreshingCurrent=ref(false), currentRefreshError=ref('')
+let inspectionReadEpoch=0,currentReadEpoch=0
 async function loadReceiptInspectionLinks(receipt:Receipt){
-  inspectionByItem.value={}
-  if(receipt.recordStatus!=='APPROVED'||!receipt.id)return
-  const settled=await Promise.allSettled(receipt.items.filter(item=>item.id&&item.lotId).map(async item=>{
-    const detail=await api<ReceiptInspectionLink>({url:`/wms/receipts/${receipt.id}/items/${item.id}/inspection-request`})
-    return [item.id,detail] as const
+  const epoch=++inspectionReadEpoch
+  if(receipt.recordStatus!=='APPROVED'||!receipt.id){inspectionByItem.value={};inspectionReadByItem.value={};return}
+  const items=receipt.items.filter(item=>item.id&&item.lotId)
+  inspectionReadByItem.value=Object.fromEntries(items.map(item=>[item.id,{status:'loading' as const}]))
+  await Promise.all(items.map(async item=>{
+    try{
+      const detail=await api<ReceiptInspectionLink>({url:`/wms/receipts/${receipt.id}/items/${item.id}/inspection-request`})
+      if(epoch!==inspectionReadEpoch||current.value?.id!==receipt.id)return
+      inspectionByItem.value[item.id]=detail
+      inspectionReadByItem.value[item.id]={status:'ready'}
+    }catch(e){
+      if(epoch!==inspectionReadEpoch||current.value?.id!==receipt.id)return
+      delete inspectionByItem.value[item.id]
+      inspectionReadByItem.value[item.id]={status:'error',error:errorMessage(e)}
+    }
   }))
-  const linked=settled.filter((r):r is PromiseFulfilledResult<readonly [string,ReceiptInspectionLink]>=>r.status==='fulfilled').map(r=>r.value)
-  if(current.value?.id===receipt.id)inspectionByItem.value=Object.fromEntries(linked)
+}
+function inspectionDescription(item:Item){
+  if(current.value?.recordStatus==='DRAFT')return '待确认收货'
+  if(!item.lotId)return '未生成物料批'
+  const state=inspectionReadByItem.value[item.id]
+  if(state?.status==='error')return '请验关联读取失败，请重试'
+  if(state?.status!=='ready')return '请验关联读取中'
+  return inspectionByItem.value[item.id]?.inspectionRequest?.requestNo||'尚未请验'
+}
+async function refreshCurrentReceipt(){
+  const id=current.value?.id, epoch=loadEpoch, readEpoch=++currentReadEpoch
+  if(!id)return false
+  refreshingCurrent.value=true;currentRefreshError.value=''
+  try{
+    const raw=await api<RawRecord>({url:'/wms/receipts/'+id})
+    const mapped=await live.mapReceipt(raw)
+    if(readEpoch!==currentReadEpoch||epoch!==loadEpoch||current.value?.id!==id)return false
+    // Keep the active component and all unsubmitted child input mounted.
+    Object.assign(current.value,mapped)
+    await loadReceiptInspectionLinks(current.value)
+    return true
+  }catch(e){
+    if(readEpoch===currentReadEpoch&&epoch===loadEpoch&&current.value?.id===id)currentRefreshError.value='收货记录读取失败，页面仍显示上次读取的状态：'+errorMessage(e)
+    return false
+  }finally{if(readEpoch===currentReadEpoch)refreshingCurrent.value=false}
 }
 async function generateInspectionRequest(item:Item){
-  const r=current.value;if(!r?.id||generatingInspectionItem.value||r.recordStatus!=='APPROVED'||!inspectionByItem.value[item.id]?.canCreate)return
+  const r=current.value;if(!r?.id||generatingInspectionItem.value||r.recordStatus!=='APPROVED'||inspectionReadByItem.value[item.id]?.status!=='ready'||!inspectionByItem.value[item.id]?.canCreate)return
   generatingInspectionItem.value=item.id
   try{
     const created=await controlled.mutate<{id:string;requestNo:string;status:string}>(`/wms/receipts/${r.id}/items/${item.id}/inspection-request`,'POST',{})
-    await loadReceiptInspectionLinks(r)
+    if(!await refreshCurrentReceipt())await loadReceiptInspectionLinks(r)
     message.success('请验单已生成并提交检验部门：'+created.requestNo)
-  }catch(e){await controlled.failure(e);message.error(controlled.error.value);try{await loadReceiptInspectionLinks(r)}catch{}}
+  }catch(e){await controlled.failure(e);message.error(controlled.error.value);await loadReceiptInspectionLinks(r)}
   finally{generatingInspectionItem.value=''}
 }
 
@@ -177,7 +212,7 @@ const query=reactive({keyword:String(vueRoute.query.keyword||''),status:String(v
 const page=ref(Number(vueRoute.query.page||1)),pageSize=20
 const pageRows=computed(()=>receipts.value)
 async function loadScreen(){
- const epoch=++loadEpoch;loading.value=true;storageError.value='';controlled.clear();activeReceipt.value=null;receipts.value=[];total.value=0
+ const epoch=++loadEpoch;loading.value=true;storageError.value='';currentRefreshError.value='';controlled.clear();activeReceipt.value=null;inspectionByItem.value={};inspectionReadByItem.value={};receipts.value=[];total.value=0
  try{
   await live.units()
   if(route.value.mode==='list'){
@@ -194,6 +229,7 @@ async function loadScreen(){
  }catch(e){if(epoch===loadEpoch){storageError.value=e instanceof Error?e.message:errorMessage(e)}}finally{if(epoch===loadEpoch)loading.value=false}
 }
 let loadEpoch=0
+onBeforeUnmount(()=>{++loadEpoch;++inspectionReadEpoch;++currentReadEpoch;++supplierEpoch})
 function syncQueryFromRoute(){query.keyword=String(vueRoute.query.keyword||'');query.status=String(vueRoute.query.recordStatus||'');query.supplier=String(vueRoute.query.supplierId||'');query.warehouse=String(vueRoute.query.warehouseId||'');page.value=Math.max(1,Number(vueRoute.query.page||1))}
 async function runQuery(){page.value=1;const before=vueRoute.fullPath;await router.replace({query:{keyword:query.keyword||undefined,recordStatus:query.status||undefined,supplierId:query.supplier||undefined,warehouseId:query.warehouse||undefined,page:'1'}});if(vueRoute.fullPath===before)await loadScreen()}
 function resetQuery(){query.keyword='';query.status='';query.supplier='';query.warehouse='';void runQuery()}
@@ -234,22 +270,59 @@ onBeforeRouteLeave(()=>!isForm.value||baseline.value===JSON.stringify(form)||new
 
 function clearLotFacts(it:Item){it.manufacturerLotNo='';it.supplierLotNo='';it.manufactureDate='';it.expiryDate='';it.retestDate='';checkLabels.forEach(([k])=>it[k]=null)}
 const lineEpoch=new Map<string,number>()
-async function selectMaterial(it:Item,id:string|null){
- if(!id||it.saved||it.material===id)return
- const epoch=(lineEpoch.get(it.id)||0)+1;lineEpoch.set(it.id,epoch)
- clearLotFacts(it);it.material=id;it.lotNo='';it.manufacturerName='';it.receivedQty=''
+async function readLineSource(it:Item){
+ const id=it.material,lineId=it.id,supplier=form.supplier
+ if(!id||it.sourceLoading)return
+ const epoch=(lineEpoch.get(lineId)||0)+1;lineEpoch.set(lineId,epoch)
+ const owns=()=>it.id===lineId&&it.material===id&&form.supplier===supplier&&lineEpoch.get(lineId)===epoch
+ it.sourceLoading=true;it.sourceError=''
  try{
-  const m=await live.material(id);if(lineEpoch.get(it.id)!==epoch)return
-  it.materialName=m.name;it.materialCode=m.code;it.spec=m.spec;it.packageSpec=m.pack;it.unit=m.unit
-  if(form.supplier){const src=await live.source(id,form.supplier);if(lineEpoch.get(it.id)===epoch)it.manufacturerName=src?.manufacturer||''}
-  const result=await controlled.mutate<RawRecord>('/wms/receipts/number-reservations','POST',{materialId:id,clientLineId:it.assignmentKey+':'+id})
-  if(lineEpoch.get(it.id)===epoch)it.lotNo=String(result.lotNo)
- }catch(e){errors.value=[errorMessage(e)];await controlled.failure(e);message.error(controlled.error.value)}
+  const m=await live.material(id);if(!owns())return
+  it.materialName=m.name;it.materialCode=m.code;it.spec=m.spec
+  if(!it.packageSpec)it.packageSpec=m.pack
+  if(!it.unit)it.unit=m.unit
+  if(supplier){const src=await live.source(id,supplier);if(!owns())return;it.manufacturerName=src?.manufacturer||''}
+  if(!it.saved&&!it.lotNo){
+   const result=await controlled.mutate<RawRecord>('/wms/receipts/number-reservations','POST',{materialId:id,clientLineId:it.assignmentKey+':'+id})
+   if(owns())it.lotNo=String(result.lotNo)
+  }
+ }catch(e){
+  if(!owns())return
+  it.sourceError=errorMessage(e);await controlled.failure(e)
+  if(lineModalOpen.value&&lineDraft.id===lineId)lineModalErrors.value=[]
+  else errors.value=[it.sourceError]
+  message.error(controlled.error.value)
+ }finally{if(it.id===lineId&&lineEpoch.get(lineId)===epoch)it.sourceLoading=false}
 }
+async function selectMaterial(it:Item,id:string|null){
+ if(!id||it.saved||it.sourceLoading)return
+ if(it.material===id){
+  if(it.sourceError||!it.lotNo||(form.supplier&&!sourceFor(id,form.supplier)))await readLineSource(it)
+  return
+ }
+ clearLotFacts(it);it.material=id;it.lotNo='';it.manufacturerName='';it.receivedQty='';it.unit='';it.packageSpec=''
+ await readLineSource(it)
+}
+async function retryLineSource(it:Item){await readLineSource(it)}
+let supplierEpoch=0
 async function selectSupplier(id:string){
  if(form.supplier===id)return
- const old=form.supplier;form.supplier=id;form.transportCheckPassed=null
- for(const it of form.items){if(old)clearLotFacts(it);it.manufacturerName='';if(it.material&&id)try{const src=await live.source(it.material,id);if(form.supplier===id)it.manufacturerName=src?.manufacturer||''}catch(e){errors.value=[errorMessage(e)]}}
+ const epoch=++supplierEpoch,old=form.supplier
+ form.supplier=id;form.transportCheckPassed=null
+ const items=[...form.items]
+ // Invalidate every line before the first await, so an older switch cannot
+ // resume its loop and erase facts entered for the current supplier.
+ for(const it of items){
+  if(epoch!==supplierEpoch||form.supplier!==id)return
+  if(old)clearLotFacts(it)
+  it.manufacturerName='';it.sourceError=''
+  lineEpoch.set(it.id,(lineEpoch.get(it.id)||0)+1);it.sourceLoading=false
+ }
+ if(!id)return
+ await Promise.all(items.filter(it=>it.material).map(async it=>{
+  if(epoch!==supplierEpoch||form.supplier!==id)return
+  await readLineSource(it)
+ }))
 }
 async function selectWarehouse(id:string){if(form.warehouse===id)return;const hadLocations=form.items.some(it=>!!it.location);form.warehouse=id;form.items.forEach(it=>it.location='');if(hadLocations)message.info('已切换收货仓库，请重新选择各物料明细的存放库位');try{await live.locations(id)}catch(e){errors.value=[errorMessage(e)]}}
 function selectUnit(it:Item,id:string|null){if(it.unit!==id){it.unit=id||'';it.receivedQty=''}}
@@ -263,33 +336,58 @@ function openAddLine(){
 function openEditLine(index:number){
   const target=form.items[index]
   if(!target)return
+  if(target.sourceLoading){message.info('供货来源正在读取，完成后可编辑该明细');return}
   lineEditingIndex.value=index
   lineModalErrors.value=[]
-  Object.assign(lineDraft,JSON.parse(JSON.stringify(target)))
+  Object.assign(lineDraft,blankItem(),JSON.parse(JSON.stringify(target)))
   lineModalOpen.value=true
 }
-function validateLineItem(it:Item,editIndex:number):string[]{
+async function locationError(locationId:string,warehouseId:string):Promise<string>{
+ if(!locationId)return '请选择属于当前收货仓库的存放库位'
+ if(!warehouseId)return '请先选择收货仓库'
+ try{
+  const location=await live.location(locationId)
+  if(String(location.warehouseId)!==warehouseId)return '该存放库位不属于当前收货仓库'
+  if(location.status!=='ACTIVE')return '该存放库位已停用，请重新选择'
+  return ''
+ }catch(e){return '存放库位读取失败，请重试：'+errorMessage(e)}
+}
+function sourceInvalid(it:Item,supplierId:string,inputContract:unknown){
+ const source=sourceFor(it.material,supplierId)
+ return !!it.sourceError||!!it.sourceLoading||!source||(inputContract===SOURCE_CONTRACT&&(!it.manufacturerName||source.manufacturer!==it.manufacturerName))
+}
+async function validateLineItem(it:Item,editIndex:number):Promise<string[]>{
   const out:string[]=[]
   if(!materialInfo(it.material))out.push('请选择物料')
   if(!it.lotNo||form.items.some((row,idx)=>idx!==editIndex&&row.lotNo===it.lotNo))out.push('内部物料批号缺失或与其他明细重复，请核对自动赋号')
-  const source=sourceFor(it.material,form.supplier)
-  if(form.supplier&&(!source||!it.manufacturerName||source.manufacturer!==it.manufacturerName))out.push('当前供应商无匹配的生产企业/供货来源')
-  if(!it.manufacturerLotNo.trim())out.push('请依据实物填写生产批号')
+  if(form.supplier&&sourceInvalid(it,form.supplier,form.inputContract))out.push('当前供应商无匹配的生产企业/供货来源，请重试来源读取')
+  if(form.inputContract===SOURCE_CONTRACT&&!it.manufacturerLotNo.trim())out.push('请依据实物填写生产批号')
+  if(form.inputContract!==SOURCE_CONTRACT&&!it.supplierLotNo.trim())out.push('请填写旧合同要求的供货方批号')
+  if(form.inputContract!==SOURCE_CONTRACT&&checkLabels.some(([key])=>it[key]==null))out.push('请为旧合同明细选择全部到货检查结果')
   if(!/^\d{1,12}(\.\d{1,6})?$/.test(it.receivedQty)||Number(it.receivedQty)<=0)out.push('收货数量必须大于 0，最多 6 位小数')
   if(!itemUnits(it).includes(it.unit))out.push('请选择物料适用单位')
-  if(!it.location||(form.warehouse&&!warehouseLocations(form.warehouse).includes(it.location)))out.push('请选择属于当前收货仓库的存放库位')
+  const invalidLocation=await locationError(it.location,form.warehouse)
+  if(invalidLocation)out.push(invalidLocation)
   if(!Number.isSafeInteger(Number(it.packageCount))||Number(it.packageCount)<1)out.push('包装件数必须为正整数')
   if(it.manufactureDate&&(it.manufactureDate>localDate()||(it.expiryDate&&it.expiryDate<it.manufactureDate)||(it.retestDate&&it.retestDate<it.manufactureDate)))out.push('生产日期/有效期/复验日期顺序不正确')
   return out
 }
-function confirmLineModal(){
-  const errs=validateLineItem(lineDraft,lineEditingIndex.value)
-  lineModalErrors.value=errs
-  if(errs.length)return
-  const committed:Item={...JSON.parse(JSON.stringify(lineDraft)),packageCount:Number(lineDraft.packageCount)}
-  if(lineEditingIndex.value<0)form.items.push(committed)
-  else form.items[lineEditingIndex.value]=committed
-  lineModalOpen.value=false
+const lineValidating=ref(false)
+async function confirmLineModal(){
+  if(lineValidating.value||lineDraft.sourceLoading)return
+  const before=JSON.stringify(lineDraft),index=lineEditingIndex.value,lineId=lineDraft.id
+  lineValidating.value=true
+  try{
+    const errs=await validateLineItem(lineDraft,index)
+    if(!lineModalOpen.value||lineDraft.id!==lineId||lineEditingIndex.value!==index)return
+    if(before!==JSON.stringify(lineDraft)){lineModalErrors.value=['明细已变化，请重新核对并确定'];return}
+    lineModalErrors.value=errs
+    if(errs.length)return
+    const committed:Item={...JSON.parse(JSON.stringify(lineDraft)),packageCount:Number(lineDraft.packageCount)}
+    if(index<0)form.items.push(committed)
+    else form.items[index]=committed
+    lineModalOpen.value=false
+  }finally{lineValidating.value=false}
 }
 function confirmRemoveLine(){
   if(removeLineIndex.value===null)return
@@ -297,25 +395,28 @@ function confirmRemoveLine(){
   if(it&&!it.saved)form.items.splice(removeLineIndex.value,1)
   removeLineIndex.value=null
 }
-function validateRecord(r:Receipt,confirm=false):string[]{
+async function validateRecord(r:Receipt,confirm=false):Promise<string[]>{
   const out:string[]=[]
   if(!r.receiptNo.trim())out.push('请填写收货单号')
   if(!r.supplier)out.push('请选择供应商')
   if(!r.warehouse)out.push('请选择收货仓库')
-  if(!r.arrivalDate||r.arrivalDate>localDate())out.push('请核对到货日期')
+  if((r.inputContract===SOURCE_CONTRACT&&!r.arrivalDate)||(r.arrivalDate&&r.arrivalDate>localDate()))out.push('请核对到货日期')
+  if(r.inputContract!==SOURCE_CONTRACT&&r.transportCheckPassed==null)out.push('请为旧合同选择运输检查结果')
   if(!r.items.length)out.push('至少添加一条收货明细')
+  const locations=new Map(await Promise.all([...new Set(r.items.map(it=>it.location))].map(async id=>[id,await locationError(id,r.warehouse)] as const)))
   const ids=new Set<string>()
   r.items.forEach((it,i)=>{
     const prefix=`第 ${i+1} 行：`
     if(!materialInfo(it.material))out.push(prefix+'请选择物料')
     if(!it.lotNo||ids.has(it.lotNo))out.push(prefix+'内部物料批号缺失或重复，请检查自动赋号')
     ids.add(it.lotNo)
-    const source=sourceFor(it.material,r.supplier)
-    if(!source||!it.manufacturerName||source.manufacturer!==it.manufacturerName)out.push(prefix+'无匹配的生产企业/供货来源')
-    if(!it.manufacturerLotNo.trim())out.push(prefix+'请依据实物填写生产批号')
+    if(sourceInvalid(it,r.supplier,r.inputContract))out.push(prefix+'无匹配的生产企业/供货来源，请重试来源读取')
+    if(r.inputContract===SOURCE_CONTRACT&&!it.manufacturerLotNo.trim())out.push(prefix+'请依据实物填写生产批号')
+    if(r.inputContract!==SOURCE_CONTRACT&&!it.supplierLotNo.trim())out.push(prefix+'请填写旧合同要求的供货方批号')
+    if(r.inputContract!==SOURCE_CONTRACT&&checkLabels.some(([key])=>it[key]==null))out.push(prefix+'请为旧合同明细选择全部到货检查结果')
     if(!/^\d{1,12}(\.\d{1,6})?$/.test(it.receivedQty)||Number(it.receivedQty)<=0)out.push(prefix+'收货数量必须大于0，最多6位小数')
     if(!itemUnits(it).includes(it.unit))out.push(prefix+'请选择物料适用单位')
-    if(!warehouseLocations(r.warehouse).includes(it.location))out.push(prefix+'库位必须属于当前仓库')
+    if(locations.get(it.location))out.push(prefix+locations.get(it.location))
     if(!Number.isSafeInteger(it.packageCount)||it.packageCount<1)out.push(prefix+'包装件数必须为正整数')
     if(it.manufactureDate&&(it.manufactureDate>localDate()||(it.expiryDate&&it.expiryDate<it.manufactureDate)||(it.retestDate&&it.retestDate<it.manufactureDate)))out.push(prefix+'生产日期/有效期/复验日期不正确')
     if(confirm){if(checkLabels.some(([k])=>it[k]!==true))out.push(prefix+'到货检查尚未全部通过');if((it.expiryDate&&it.expiryDate<=localDate())||(it.retestDate&&it.retestDate<=localDate()))out.push(prefix+'已达有效期或复验期')}
@@ -347,15 +448,23 @@ function focusError(text:string){
   const target=errorControl(text);target?.scrollIntoView({block:'center',inline:'center'});target?.focus()
 }
 async function saveDraft(){
- if(saving.value||formBlocked.value)return
- errors.value=validateRecord(form);if(errors.value.length){message.error('请核对标注的问题，输入已保留');return}
- if(route.value.mode==='edit'&&!form.reason?.trim()){errors.value=['请填写修改原因'];return}
+ if(!isForm.value||saving.value||formBlocked.value)return
  saving.value=true
+ const epoch=loadEpoch,path=vueRoute.fullPath,editing=route.value.mode==='edit'
+ const owns=()=>epoch===loadEpoch&&vueRoute.fullPath===path
+ const before=JSON.stringify(form),draft=JSON.parse(before) as Receipt
  try{
-  const editing=route.value.mode==='edit';const body={...live.payload(form),...(editing?{versionNo:form.version,reason:form.reason}:{})}
-  const result=await controlled.mutate<RawRecord>(editing?'/wms/receipts/'+form.id:'/wms/receipts',editing?'PUT':'POST',body,editing?form.version:undefined)
+  const validation=await validateRecord(draft)
+  if(!owns())return
+  errors.value=validation
+  if(before!==JSON.stringify(form)){errors.value=['收货内容已变化，请重新保存核对'];return}
+  if(errors.value.length){message.error('请核对标注的问题，输入已保留');return}
+  if(editing&&!draft.reason?.trim()){errors.value=['请填写修改原因'];return}
+  const body={...live.payload(draft),...(editing?{versionNo:draft.version,reason:draft.reason}:{})}
+  const result=await controlled.mutate<RawRecord>(editing?'/wms/receipts/'+draft.id:'/wms/receipts',editing?'PUT':'POST',body,editing?draft.version:undefined)
+  if(!owns())return
   baseline.value=JSON.stringify(form);message.success('收货草稿已保存');go(String(result.id))
- }catch(e){await controlled.failure(e);errors.value=[controlled.error.value]}finally{saving.value=false}
+ }catch(e){if(owns()){await controlled.failure(e);errors.value=[controlled.error.value]}}finally{saving.value=false}
 }
 
 /* detail actions */
@@ -373,7 +482,7 @@ async function confirmReceipt(){
 }
 
 function showRequest(item: Item) {const id=inspectionByItem.value[item.id]?.inspectionRequest?.id;if(!id){message.error('请验单关联尚未加载，请重新打开收货详情');return}void router.push({path:`/quality/inspection-requests/${id}`,query:vueRoute.query})}
-async function refreshAttachments(){await loadScreen()}
+async function refreshAttachments(){await refreshCurrentReceipt()}
 watch(()=>vueRoute.fullPath,()=>{syncQueryFromRoute();void loadScreen()},{immediate:true})
 
 function onQualityVisibility(open:boolean){if(!open)nextTick(()=>document.querySelector<HTMLElement>('[aria-label="批次质量情况"]')?.focus())}
@@ -396,6 +505,7 @@ function inventoryTag(status?: InventoryStatus) {
       <a-alert v-if="controlled.conflict.value" type="warning" message="记录已变化，输入已保留；重新加载前请确认未保存内容。"><template #action><a-button @click="loadScreen">重新加载</a-button></template></a-alert>
       <a-spin v-if="loading" tip="正在读取收货记录"/>
       <a-alert v-if="storageError" type="error" :message="storageError" show-icon/>
+      <a-alert v-if="currentRefreshError" type="warning" :message="currentRefreshError" show-icon><template #action><a-button :loading="refreshingCurrent" @click="refreshCurrentReceipt">重试读取</a-button></template></a-alert>
       <!-- T1 -->
       <a-alert v-if="!canView" type="error" message="当前身份没有收货记录查看权限"/>
       <template v-else-if="isList">
@@ -406,7 +516,7 @@ function inventoryTag(status?: InventoryStatus) {
         <section class="receipt-card">
           <div class="receipt-card-head"><h2>查询条件</h2></div>
           <form class="receipt-query-fields" @submit.prevent="runQuery">
-            <label class="receipt-form-pair"><span>单号 / 关键字</span><a-input v-model:value="query.keyword" aria-label="单号或关键字" allow-clear placeholder="收货单号、批号、物料" /></label>
+            <label class="receipt-form-pair"><span>收货单号</span><a-input v-model:value="query.keyword" aria-label="收货单号查询" allow-clear placeholder="请输入收货单号" /></label>
             <label class="receipt-form-pair"><span>记录状态</span><a-select v-model:value="query.status" aria-label="记录状态" :options="[{value:'',label:'全部状态'},{value:'DRAFT',label:'草稿'},{value:'APPROVED',label:'已确认'}]" /></label>
             <label class="receipt-form-pair"><span>供应商</span><WmsLookup v-model="query.supplier" resource="suppliers" label="供应商"/></label>
             <label class="receipt-form-pair"><span>仓库</span><WmsLookup v-model="query.warehouse" resource="warehouses" label="仓库"/></label>
@@ -442,7 +552,7 @@ function inventoryTag(status?: InventoryStatus) {
       <!-- T2: approved centered-modal child list (MES_QUALITY_T2_CHILD_MODAL_20261208_APPROVED) -->
       <template v-else-if="isForm">
         <div class="receipt-titlebar bpm-form-title">
-          <div class="t2-title-group"><h1>{{route.mode==='edit'?'编辑原辅料收货单':'新增原辅料收货单'}}</h1><a-tag>草稿</a-tag></div>
+          <div class="t2-title-group"><h1>{{route.mode==='edit'?'编辑原辅料收货单':'新增原辅料收货单'}}</h1></div>
           <a-space><a-button type="primary" :loading="saving" :disabled="formBlocked" @click="saveDraft">保存草稿</a-button><a-button @click="cancelForm">取消</a-button></a-space>
         </div>
         <a-alert v-if="formBlocked" type="error" message="该收货单不存在、没有编辑权限、存储不可用或已经确认，不能进入编辑。"/>
@@ -453,7 +563,7 @@ function inventoryTag(status?: InventoryStatus) {
             <div class="receipt-card-head"><h2>收货基本信息</h2></div>
             <div class="bpm-basic-grid">
               <label class="bpm-field"><span>收货单号 <em>*</em></span><div class="bpm-control"><a-input v-model:value="form.receiptNo" aria-label="收货单号" :aria-invalid="!!baseError('收货单号')" maxlength="80"/><small v-if="baseError('收货单号')" class="bpm-error">{{baseError('收货单号')}}</small></div></label>
-              <label class="bpm-field"><span>到货日期 <em>*</em></span><a-input v-model:value="form.arrivalDate" aria-label="到货日期" type="date"/></label>
+              <label class="bpm-field"><span>到货日期 <em v-if="form.inputContract===SOURCE_CONTRACT">*</em></span><a-input v-model:value="form.arrivalDate" aria-label="到货日期" type="date"/></label>
               <label class="bpm-field"><span>运输检查</span><a-select :value="checkCode(form.transportCheckPassed)" @change="(v:string)=>form.transportCheckPassed=checkValue(v)" aria-label="运输检查" :options="checkOptions"/></label>
               <label class="bpm-field"><span>供应商 <em>*</em></span><WmsLookup :model-value="form.supplier" resource="suppliers" label="供应商" @update:model-value="selectSupplier"/></label>
               <label class="bpm-field"><span>采购单号</span><a-input v-model:value="form.purchaseOrderNo" aria-label="采购单号"/></label><div></div>
@@ -471,13 +581,13 @@ function inventoryTag(status?: InventoryStatus) {
                     <td>{{i+1}}</td>
                     <td><b>{{it.materialName||'未选物料'}}</b><small>{{it.materialCode||'—'}}{{it.spec?' · '+it.spec:''}}</small></td>
                     <td>{{it.lotNo||'自动分配'}}</td>
-                    <td><span>{{it.manufacturerName||'待匹配'}}</span><small>{{it.manufacturerLotNo||'未填生产批号'}}</small></td>
+                    <td><span>{{it.manufacturerName||'待匹配'}}</span><small>{{it.manufacturerLotNo||(form.inputContract===SOURCE_CONTRACT?'未填生产批号':'未记录生产批号')}}</small></td>
                     <td class="bpm-quantity">{{it.receivedQty?receiptDisplayQuantity(it.receivedQty)+' '+unitLabel(it.unit):'—'}}</td>
                     <td>{{it.packageCount}} 件<small v-if="it.packageSpec">{{it.packageSpec}}</small></td>
                     <td>{{it.location?locationLabel(it.location):'—'}}</td>
                     <td>{{it.expiryDate||'—'}}</td>
                     <td><a-tag :color="checkSummaryLabel(it).color">{{checkSummaryLabel(it).text}}</a-tag></td>
-                    <td class="receipt-actions-cell"><span class="receipt-row-actions"><button class="receipt-link" type="button" @click="openEditLine(i)">编辑</button><button v-if="!it.saved" class="receipt-link receipt-danger-link" type="button" @click="removeLineIndex=i">移除</button><span v-else class="bpm-muted">已保留</span></span></td>
+                    <td class="receipt-actions-cell"><span class="receipt-row-actions"><button class="receipt-link" type="button" :disabled="it.sourceLoading" :title="it.sourceLoading?'供货来源正在读取，完成后可编辑':''" @click="openEditLine(i)">{{it.sourceLoading?'来源读取中':'编辑'}}</button><button v-if="!it.saved" class="receipt-link receipt-danger-link" type="button" @click="removeLineIndex=i">移除</button><span v-else class="bpm-muted">已保留</span></span></td>
                   </tr>
                   <tr v-if="!form.items.length"><td colspan="10" class="receipt-empty">暂无物料明细，请点击右上角「新增物料明细」在居中弹窗中录入</td></tr>
                 </tbody>
@@ -530,10 +640,10 @@ function inventoryTag(status?: InventoryStatus) {
                   <td><button v-if="it.lotId&&can('wms:inventory:view')" class="receipt-link" @click="router.push(`/wms/material-lots/${it.lotId}`)">{{it.lotNo}}</button><template v-else>{{it.lotNo}}</template></td><td>{{it.manufacturerName||'未记录'}}</td><td>{{it.manufacturerLotNo||'未记录生产批号'}}</td>
                   <td class="bpm-quantity">{{receiptDisplayQuantity(it.receivedQty)}}</td><td>{{unitLabel(it.unit)}}</td><td>{{it.packageCount}}</td>
                   <td><div class="receipt-flow-quality"><a-tag v-if="it.qualityStatus" :color="qualityTag(it.qualityStatus)">{{qualityLabels[it.qualityStatus]}}</a-tag><a-tag v-if="it.inventoryStatus" :color="inventoryTag(it.inventoryStatus)">{{inventoryLabels[it.inventoryStatus]}}</a-tag><span v-if="!it.qualityStatus" class="receipt-muted">未生成物料批</span></div></td>
-                  <td><a-tag v-if="inspectionByItem[it.id]?.inspectionRequest" color="blue">已请验</a-tag><a-tag v-else color="default">未请验</a-tag></td>
-                  <td>{{inspectionByItem[it.id]?.inspectionRequest?.requestNo||'—'}}</td><td>{{it.expiryDate||'—'}}</td>
+                  <td><span v-if="current.recordStatus==='DRAFT'" class="receipt-muted">待确认收货</span><span v-else-if="!it.lotId" class="receipt-muted">未生成物料批</span><span v-else-if="inspectionReadByItem[it.id]?.status==='error'" role="alert" :title="inspectionReadByItem[it.id]?.error">关联读取失败</span><span v-else-if="inspectionReadByItem[it.id]?.status!=='ready'" class="receipt-muted">关联读取中</span><a-tag v-else-if="inspectionByItem[it.id]?.inspectionRequest" color="blue">已请验</a-tag><a-tag v-else color="default">未请验</a-tag></td>
+                  <td>{{inspectionReadByItem[it.id]?.status==='ready'?(inspectionByItem[it.id]?.inspectionRequest?.requestNo||'—'):'—'}}</td><td>{{it.expiryDate||'—'}}</td>
                   <td class="bpm-detail-checks"><details class="bpm-check-disclosure"><summary :aria-label="(it.materialName||it.materialCode||it.material)+'到货检查明细：'+(checkLabels.some(([k])=>it[k]===false)?'不通过':checkLabels.some(([k])=>it[k]==null)?'待核对':'已通过')">{{checkLabels.some(([k])=>it[k]===false)?'不通过':checkLabels.some(([k])=>it[k]==null)?'待核对':'已通过'}}</summary><div><span v-for="[key,label] in checkLabels" :key="key" class="receipt-check-tag" :class="it[key]==null?'pending':it[key]?'ok':'bad'">{{label}}：{{checkText(it[key])}}</span><small>生产日期：{{it.manufactureDate||'—'}}</small><small>库位：{{locationLabel(it.location)}}</small></div></details></td>
-                  <td><button v-if="current.recordStatus === 'APPROVED' && inspectionByItem[it.id]?.canCreate" class="receipt-link" :disabled="!!generatingInspectionItem" :aria-label="'生成请验单 '+it.lotNo" @click="generateInspectionRequest(it)">生成请验单</button><button v-else-if="inspectionByItem[it.id]?.inspectionRequest?.id" class="receipt-link" :aria-label="'查看请验单 '+it.lotNo" @click="showRequest(it)">查看</button><span v-else class="receipt-muted">{{current.recordStatus==='DRAFT'?'先确认收货':'无操作权限或无需请验'}}</span></td>
+                  <td><button v-if="inspectionReadByItem[it.id]?.status==='error'" class="receipt-link" :disabled="!!generatingInspectionItem" @click="loadReceiptInspectionLinks(current)">重试关联读取</button><button v-else-if="current.recordStatus === 'APPROVED' && inspectionReadByItem[it.id]?.status==='ready' && inspectionByItem[it.id]?.canCreate" class="receipt-link" :disabled="!!generatingInspectionItem||refreshingCurrent" :aria-label="'生成请验单 '+it.lotNo" @click="generateInspectionRequest(it)">生成请验单</button><button v-else-if="inspectionReadByItem[it.id]?.status==='ready' && inspectionByItem[it.id]?.inspectionRequest?.id" class="receipt-link" :aria-label="'查看请验单 '+it.lotNo" @click="showRequest(it)">查看</button><span v-else class="receipt-muted">{{current.recordStatus==='DRAFT'?'先确认收货':inspectionReadByItem[it.id]?.status==='loading'?'关联读取中':'当前无可执行请验操作'}}</span></td>
                 </tr>
               </tbody>
             </table>
@@ -554,11 +664,12 @@ function inventoryTag(status?: InventoryStatus) {
   <!-- Centered modal for receipt line create/edit (MES_QUALITY_T2_CHILD_MODAL_20261208_APPROVED) -->
   <a-modal v-model:open="lineModalOpen" centered :width="820" :mask-closable="false" :title="lineEditingIndex<0?'新增物料明细':'编辑物料明细'" wrap-class-name="bpm-dialog">
     <a-alert v-if="lineModalErrors.length" type="error" show-icon class="bpm-errors" :message="`请修正 ${lineModalErrors.length} 项校验错误`" :description="lineModalErrors.join('；')"/>
+    <a-alert v-if="lineDraft.sourceError" type="error" show-icon :message="lineDraft.sourceError"><template #action><a-button :loading="lineDraft.sourceLoading" @click="retryLineSource(lineDraft)">{{lineDraft.saved?'重试来源读取':'重试来源与赋号'}}</a-button></template></a-alert>
     <div class="t2-line-modal-grid">
-      <label class="bpm-field"><span>物料名称 <em>*</em></span><ProcessLookup :model-value="lineDraft.material" resource="materials" label="弹窗物料名称" :disabled="!!lineDraft.saved" @update:model-value="v=>selectMaterial(lineDraft,v)"/></label>
+      <label class="bpm-field"><span>物料名称 <em>*</em></span><ProcessLookup :model-value="lineDraft.material" resource="materials" label="弹窗物料名称" :disabled="!!lineDraft.saved||lineDraft.sourceLoading" @update:model-value="v=>selectMaterial(lineDraft,v)"/></label>
       <label class="bpm-field"><span>内部物料批号</span><a-input :value="lineDraft.lotNo" aria-label="弹窗内部物料批号" readonly placeholder="选择物料后自动分配"/></label>
       <label class="bpm-field"><span>生产企业</span><a-input :value="lineDraft.manufacturerName||'待匹配供货来源'" aria-label="弹窗生产企业" readonly/></label>
-      <label class="bpm-field"><span>生产批号 <em>*</em></span><a-input v-model:value="lineDraft.manufacturerLotNo" aria-label="弹窗生产批号" placeholder="按实物录入" maxlength="100"/></label>
+      <label class="bpm-field"><span>生产批号 <em v-if="form.inputContract===SOURCE_CONTRACT">*</em></span><a-input v-model:value="lineDraft.manufacturerLotNo" aria-label="弹窗生产批号" placeholder="按实物录入" maxlength="100"/></label>
       <label class="bpm-field"><span>收货数量 <em>*</em></span><a-input v-model:value="lineDraft.receivedQty" aria-label="弹窗收货数量" inputmode="decimal" placeholder="0.000"/></label>
       <label class="bpm-field"><span>收货单位 <em>*</em></span><ProcessLookup :model-value="lineDraft.unit" resource="units" label="弹窗收货单位" @update:model-value="v=>selectUnit(lineDraft,v)"/></label>
       <label class="bpm-field"><span>包装件数 <em>*</em></span><a-input-number v-model:value="lineDraft.packageCount" aria-label="弹窗包装件数" :min="1" :precision="0" style="width:100%"/></label>
@@ -568,7 +679,7 @@ function inventoryTag(status?: InventoryStatus) {
       <label class="bpm-field"><span>生产日期</span><a-input v-model:value="lineDraft.manufactureDate" aria-label="弹窗生产日期" type="date"/></label>
       <label class="bpm-field"><span>有效期至</span><a-input v-model:value="lineDraft.expiryDate" aria-label="弹窗有效期至" type="date"/></label>
       <label class="bpm-field"><span>复验日期</span><a-input v-model:value="lineDraft.retestDate" aria-label="弹窗复验日期" type="date"/></label>
-      <label class="bpm-field"><span>供货方另行标识</span><a-input v-model:value="lineDraft.supplierLotNo" aria-label="弹窗供货方另行标识" placeholder="选填"/></label>
+      <label class="bpm-field"><span>{{form.inputContract===SOURCE_CONTRACT?'供货方另行标识':'供货方批号'}} <em v-if="form.inputContract!==SOURCE_CONTRACT">*</em></span><a-input v-model:value="lineDraft.supplierLotNo" :aria-label="form.inputContract===SOURCE_CONTRACT?'弹窗供货方另行标识':'弹窗供货方批号'" :placeholder="form.inputContract===SOURCE_CONTRACT?'选填':'按供货标识录入'"/></label>
       <div class="t2-line-checks">
         <span class="t2-checks-label">到货检查</span>
         <div class="t2-checks-grid">
@@ -576,7 +687,7 @@ function inventoryTag(status?: InventoryStatus) {
         </div>
       </div>
     </div>
-    <template #footer><a-button type="primary" @click="confirmLineModal">确定</a-button><a-button @click="lineModalOpen=false">取消</a-button></template>
+    <template #footer><a-button type="primary" :loading="lineValidating" :disabled="lineDraft.sourceLoading" @click="confirmLineModal">确定</a-button><a-button @click="lineModalOpen=false">取消</a-button></template>
   </a-modal>
 
   <a-modal :open="removeLineIndex!==null" centered :width="420" :mask-closable="false" title="确认移除物料明细" @cancel="removeLineIndex=null">
@@ -601,7 +712,7 @@ function inventoryTag(status?: InventoryStatus) {
     <p class="receipt-modal-tip">各批次独立请验和质量管理，不以收货单状态统一判定放行；QA 放行在物料批次 360/物料放行页面完成。</p>
     <div v-for="it in current?.items || []" :key="it.id" class="receipt-modal-row">
       <div><b>{{ it.materialName }}</b><a-tag v-if="it.qualityStatus" :color="qualityTag(it.qualityStatus)">{{ qualityLabels[it.qualityStatus] }}</a-tag></div>
-      <small>{{ it.lotNo }} · {{ inspectionByItem[it.id]?.inspectionRequest?.requestNo || it.requestNo || '尚未请验' }} · {{ it.inventoryStatus ? inventoryLabels[it.inventoryStatus] : '未生成物料批' }}</small>
+      <small>{{ it.lotNo }} · {{ inspectionDescription(it) }} · {{ it.inventoryStatus ? inventoryLabels[it.inventoryStatus] : '未生成物料批' }}</small>
       <a-space v-if="it.lotId" size="small" style="margin-top:4px"><a-button v-if="can('wms:inventory:view')" type="link" size="small" style="padding:0" @click="qualityOpen=false;router.push(`/wms/material-lots/${it.lotId}`)">查看物料批次 360°</a-button><a-button v-if="can('qa:material-release:view')" type="link" size="small" style="padding:0" @click="qualityOpen=false;router.push(`/qa/material-lots/${it.lotId}/review`)">物料放行审查</a-button></a-space>
     </div>
   </a-modal>

@@ -68,6 +68,12 @@ export function useReceiptLiveRuntime() {
     const result = await api<Page<RawRecord>>({ url: '/locations', params: { warehouseId: warehouse, page: 0, size: 100 } })
     for (const row of result.items) { locationRows[str(row.id)] = row; labels['locations:' + row.id] = str(row.locationName || row.locationCode) }
   }
+  async function location(id: string) {
+    const row = await api<RawRecord>({ url: '/locations/' + id })
+    locationRows[str(row.id)] = row
+    labels['locations:' + row.id] = str(row.locationName || row.locationCode)
+    return row
+  }
   async function units() {
     if (!auth.can('master:uom:view')) return
     const first = await api<Page<RawRecord>>({ url: '/units', params: { page: 0, size: 100 } })
@@ -114,5 +120,5 @@ export function useReceiptLiveRuntime() {
       transportCheckPassed: r.transportCheckPassed, ...(r.inputContract ? { inputContract: r.inputContract, arrivalDate: r.arrivalDate || null } : {}), ...(r.arrivalDate && !r.inputContract ? { arrivalDate: r.arrivalDate } : {}), ...(r.acceptanceText !== undefined ? { acceptanceText: r.acceptanceText } : {}),
       items: r.items.map((it: RawRecord) => ({ ...Object.fromEntries(keys.map(k => [k, it[k] === '' ? null : it[k] ?? null])), materialId: it.material, unitId: it.unit, locationId: it.location, containerId: it.container || null })) }
   }
-  return { labels, label, reference, material, materialCache, source, sourceFor, locations, locationRows, unitIds, units, mapReceipt, payload }
+  return { labels, label, reference, material, materialCache, source, sourceFor, locations, location, locationRows, unitIds, units, mapReceipt, payload }
 }

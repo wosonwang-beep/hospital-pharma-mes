@@ -20,6 +20,8 @@ public class WmsViews {
    if(v instanceof LocalDateTime date)n.put(k,date.toInstant(ZoneOffset.UTC).toString());
    if(v instanceof LocalDate date)n.put(k,date.toString());
   }
+  // Preserve the command response recipe identity for both frozen recipe sources.
+  if(e instanceof MaterialIssueItemEntity item && item.getRecipeItemId()!=null)n.put("formulaItemId",item.getRecipeItemId().toString());
   if(n.has("materialSnapshotJson")){String snapshot=n.path("materialSnapshotJson").asText(null);n.remove("materialSnapshotJson");try{n.set("materialSnapshot",snapshot==null?NullNode.instance:json.readTree(snapshot));}catch(Exception ex){throw new IllegalStateException("Invalid stored snapshot",ex);}}
   String source=null;
   if(e instanceof ReceiptItemEntity item){source=item.getSourceSnapshotJson();n.remove("sourceSnapshotJson");}

@@ -1370,6 +1370,7 @@
             "PLANNED",
             "ASSIGNED",
             "IN_PROGRESS",
+            "PENDING_WAREHOUSE",
             "COMPLETED"
           ]
         },

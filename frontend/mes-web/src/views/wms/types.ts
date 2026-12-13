@@ -193,6 +193,7 @@ export interface MaterialLot {
  allowedActions?:Array<string>
  materialId?:string
  lotNo?:string
+ manufacturerLotNo?:string|null
  supplierLotNo?:string
  manufactureDate?:string
  expiryDate?:string
