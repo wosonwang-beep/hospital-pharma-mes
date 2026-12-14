@@ -10,7 +10,7 @@
         },
         "reason": {
           "type": "string",
-          "minLength": 1,
+          "minLength": 0,
           "maxLength": 1000
         },
         "investigationText": {
@@ -21,7 +21,6 @@
       },
       "required": [
         "versionNo",
-        "reason",
         "investigationText"
       ]
     },
@@ -35,7 +34,7 @@
         },
         "reason": {
           "type": "string",
-          "minLength": 1,
+          "minLength": 0,
           "maxLength": 1000
         },
         "investigationText": {
@@ -46,7 +45,6 @@
       },
       "required": [
         "versionNo",
-        "reason",
         "investigationText"
       ]
     },
@@ -60,7 +58,7 @@
         },
         "reason": {
           "type": "string",
-          "minLength": 1,
+          "minLength": 0,
           "maxLength": 1000
         },
         "signature": {
@@ -80,7 +78,6 @@
       },
       "required": [
         "versionNo",
-        "reason",
         "signature",
         "resultRevisionId",
         "disposition"
@@ -120,7 +117,7 @@
         },
         "reason": {
           "type": "string",
-          "minLength": 1,
+          "minLength": 0,
           "maxLength": 1000
         },
         "versionNo": {
@@ -132,7 +129,6 @@
         "mainBatchId",
         "qcSpecificationVersionId",
         "balanceRules",
-        "reason",
         "versionNo"
       ]
     },
@@ -350,7 +346,7 @@
         },
         "reason": {
           "type": "string",
-          "minLength": 1,
+          "minLength": 0,
           "maxLength": 1000
         }
       },
@@ -359,8 +355,7 @@
         "mainBatchId",
         "investigationKind",
         "severity",
-        "description",
-        "reason"
+        "description"
       ]
     },
     "ProductionDeviationCloseCommand": {
@@ -373,7 +368,7 @@
         },
         "reason": {
           "type": "string",
-          "minLength": 1,
+          "minLength": 0,
           "maxLength": 1000
         },
         "signature": {
@@ -393,7 +388,6 @@
       },
       "required": [
         "versionNo",
-        "reason",
         "signature",
         "investigationScope"
       ]
@@ -408,7 +402,7 @@
         },
         "reason": {
           "type": "string",
-          "minLength": 1,
+          "minLength": 0,
           "maxLength": 1000
         },
         "investigationScope": {
@@ -425,7 +419,6 @@
       },
       "required": [
         "versionNo",
-        "reason",
         "investigationScope",
         "investigationSummary"
       ]
@@ -449,14 +442,13 @@
         },
         "reason": {
           "type": "string",
-          "minLength": 1,
+          "minLength": 0,
           "maxLength": 1000
         }
       },
       "required": [
         "sampleId",
-        "specificationItemId",
-        "reason"
+        "specificationItemId"
       ]
     },
     "ProductionPlanCreateCommand": {
@@ -481,15 +473,14 @@
         },
         "reason": {
           "type": "string",
-          "minLength": 1,
+          "minLength": 0,
           "maxLength": 1000
         }
       },
       "required": [
         "mainBatchId",
         "qcSpecificationVersionId",
-        "balanceRules",
-        "reason"
+        "balanceRules"
       ]
     },
     "ProductionTestResultCommand": {
@@ -502,7 +493,7 @@
         },
         "reason": {
           "type": "string",
-          "minLength": 1,
+          "minLength": 0,
           "maxLength": 1000
         },
         "signature": {
@@ -527,7 +518,6 @@
       },
       "required": [
         "versionNo",
-        "reason",
         "signature"
       ]
     },
@@ -541,7 +531,7 @@
         },
         "reason": {
           "type": "string",
-          "minLength": 1,
+          "minLength": 0,
           "maxLength": 1000
         },
         "signature": {
@@ -550,7 +540,6 @@
       },
       "required": [
         "versionNo",
-        "reason",
         "signature"
       ]
     },
@@ -564,7 +553,7 @@
         },
         "reason": {
           "type": "string",
-          "minLength": 1,
+          "minLength": 0,
           "maxLength": 1000
         },
         "completionText": {
@@ -575,7 +564,6 @@
       },
       "required": [
         "versionNo",
-        "reason",
         "completionText"
       ]
     },
@@ -589,7 +577,7 @@
         },
         "reason": {
           "type": "string",
-          "minLength": 1,
+          "minLength": 0,
           "maxLength": 1000
         },
         "signature": {
@@ -605,7 +593,6 @@
       },
       "required": [
         "versionNo",
-        "reason",
         "signature",
         "decision"
       ]
@@ -620,7 +607,7 @@
         },
         "reason": {
           "type": "string",
-          "minLength": 1,
+          "minLength": 0,
           "maxLength": 1000
         },
         "signature": {
@@ -636,7 +623,6 @@
       },
       "required": [
         "versionNo",
-        "reason",
         "signature",
         "decision"
       ]
@@ -683,7 +669,7 @@
         },
         "reason": {
           "type": "string",
-          "minLength": 1,
+          "minLength": 0,
           "maxLength": 1000
         },
         "investigationScope": {
@@ -700,7 +686,6 @@
         "quantity",
         "unitId",
         "sourceRef",
-        "reason",
         "investigationScope"
       ]
     },
@@ -714,7 +699,7 @@
         },
         "reason": {
           "type": "string",
-          "minLength": 1,
+          "minLength": 0,
           "maxLength": 1000
         },
         "signature": {
@@ -756,7 +741,6 @@
       },
       "required": [
         "versionNo",
-        "reason",
         "signature",
         "investigationScope",
         "decisionCode",
@@ -773,7 +757,7 @@
         },
         "reason": {
           "type": "string",
-          "minLength": 1,
+          "minLength": 0,
           "maxLength": 1000
         },
         "signature": {
@@ -782,7 +766,6 @@
       },
       "required": [
         "versionNo",
-        "reason",
         "signature"
       ]
     },
@@ -802,14 +785,13 @@
         },
         "reason": {
           "type": "string",
-          "minLength": 1,
+          "minLength": 0,
           "maxLength": 1000
         }
       },
       "required": [
         "capaNo",
-        "actionText",
-        "reason"
+        "actionText"
       ]
     },
     "ProductionQuantityCommand": {
@@ -855,7 +837,7 @@
         },
         "reason": {
           "type": "string",
-          "minLength": 1,
+          "minLength": 0,
           "maxLength": 1000
         },
         "signature": {
@@ -883,7 +865,6 @@
         "amount",
         "unitId",
         "sourceRef",
-        "reason",
         "signature"
       ]
     },
@@ -897,13 +878,12 @@
         },
         "reason": {
           "type": "string",
-          "minLength": 1,
+          "minLength": 0,
           "maxLength": 1000
         }
       },
       "required": [
-        "versionNo",
-        "reason"
+        "versionNo"
       ]
     },
     "ProductionRetestCommand": {
@@ -916,7 +896,7 @@
         },
         "reason": {
           "type": "string",
-          "minLength": 1,
+          "minLength": 0,
           "maxLength": 1000
         },
         "investigationId": {
@@ -926,7 +906,6 @@
       },
       "required": [
         "versionNo",
-        "reason",
         "investigationId"
       ]
     },
@@ -940,7 +919,7 @@
         },
         "reason": {
           "type": "string",
-          "minLength": 1,
+          "minLength": 0,
           "maxLength": 1000
         },
         "investigationScope": {
@@ -957,7 +936,6 @@
       },
       "required": [
         "versionNo",
-        "reason",
         "investigationScope",
         "description"
       ]
@@ -972,13 +950,12 @@
         },
         "reason": {
           "type": "string",
-          "minLength": 1,
+          "minLength": 0,
           "maxLength": 1000
         }
       },
       "required": [
-        "versionNo",
-        "reason"
+        "versionNo"
       ]
     },
     "BalanceRecalculateCommand": {
@@ -991,13 +968,12 @@
         },
         "reason": {
           "type": "string",
-          "minLength": 1,
+          "minLength": 0,
           "maxLength": 1000
         }
       },
       "required": [
-        "versionNo",
-        "reason"
+        "versionNo"
       ]
     }
   },

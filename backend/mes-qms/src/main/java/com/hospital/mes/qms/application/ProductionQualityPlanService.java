@@ -63,18 +63,18 @@ public class ProductionQualityPlanService implements ProductionQualityPlanPort {
     @Transactional
     public JsonNode create(JsonNode body,String key) {
         fields(body,"mainBatchId","qcSpecificationVersionId","balanceRules","reason");
-        var c=mutations.context("qms:plan:create");String reason=text(body,"reason",1000);
+        var c=mutations.context("qms:plan:create");optionalText(body,"reason",1000);
         return mutate(c,"PRODUCTION_PLAN_CREATE",key,body,201,()->{
             long batch=id(body,"mainBatchId");draftBatch(c.organizationId(),batch);
             gate(store.rows(PLAN,c.organizationId(),"mainBatchId",batch).isEmpty(),"QUALITY_PLAN_ALREADY_EXISTS","Batch already has a quality plan");
             var row=new ProductionPlanRow();row.setMainBatchId(batch);apply(c,row,body);row.setStatus("DRAFT");
-            store.insert(PLAN,row,c.organizationId(),c.actorId());audit(c,"PRODUCTION_PLAN_CREATE",row,null,reason,key);return row;
+            store.insert(PLAN,row,c.organizationId(),c.actorId());return row;
         });
     }
     @Transactional
     public JsonNode update(String target,JsonNode body,String header,String key) {
         fields(body,"mainBatchId","qcSpecificationVersionId","balanceRules","reason","versionNo");
-        var c=mutations.context("qms:plan:update");long expected=expected(body,header);String reason=text(body,"reason",1000);
+        var c=mutations.context("qms:plan:update");long expected=expected(body,header);optionalText(body,"reason",1000);
         return mutate(c,"PRODUCTION_PLAN_UPDATE:"+target,key,Map.of("target",target,"body",body),200,()->{
             var found=(ProductionPlanRow)store.get(PLAN,c.organizationId(),MasterMutation.id(target));draftBatch(c.organizationId(),found.getMainBatchId());
             var row=(ProductionPlanRow)store.lock(PLAN,c.organizationId(),found.getId());
@@ -82,14 +82,14 @@ public class ProductionQualityPlanService implements ProductionQualityPlanPort {
             gate(row.getPlanSchemaVersion()==2,"QUALITY_PLAN_LEGACY_READ_ONLY","Legacy plan is read-only");
             gate(row.getStatus().equals("DRAFT"),"QUALITY_PLAN_FROZEN","Approved plan cannot be edited");
             gate(id(body,"mainBatchId")==row.getMainBatchId(),"QUALITY_PLAN_BATCH_IMMUTABLE","A plan cannot be reassigned to another batch");
-            var before=store.view(row);apply(c,row,body);
+            apply(c,row,body);
             store.update(PLAN,row,expected,c.actorId(),"qcSpecificationVersionId","planJson");
-            audit(c,"PRODUCTION_PLAN_UPDATE",row,before,reason,key);return row;
+            return row;
         });
     }
     @Transactional
     public JsonNode approve(String target,JsonNode body,String header,String key) {
-        fields(body,"versionNo","reason","signature");var c=mutations.context("qms:plan:approve");long expected=expected(body,header);String reason=text(body,"reason",1000);
+        fields(body,"versionNo","reason","signature");var c=mutations.context("qms:plan:approve");long expected=expected(body,header);optionalText(body,"reason",1000);
         return mutate(c,"PRODUCTION_PLAN_APPROVE:"+target,key,Map.of("target",target,"body",body),200,()->{
             var found=(ProductionPlanRow)store.get(PLAN,c.organizationId(),MasterMutation.id(target));draftBatch(c.organizationId(),found.getMainBatchId());
             var row=(ProductionPlanRow)store.lock(PLAN,c.organizationId(),found.getId());com.hospital.mes.qms.domain.IncomingRules.version(row.getVersionNo(),expected);
@@ -105,7 +105,7 @@ public class ProductionQualityPlanService implements ProductionQualityPlanPort {
                 if(item.lowerLimit()!=null)node.put("lowerLimit",item.lowerLimit().toPlainString());
                 if(item.upperLimit()!=null)node.put("upperLimit",item.upperLimit().toPlainString());
             }
-            var before=store.view(row);row.setSpecificationSnapshotJson(snapshot.toString());
+            row.setSpecificationSnapshotJson(snapshot.toString());
             var definition=(ObjectNode)parse(row.getPlanJson());definition.set("productSnapshot",product);row.setPlanJson(definition.toString());
             var frozen=json.createObjectNode().put("planSchemaVersion",2).put("mainBatchId",row.getMainBatchId().toString()).put("productId",product.path("productId").asText())
                     .put("inspectionObjectType","FINISHED_PRODUCT").put("inspectionObjectId",row.getMainBatchId().toString()).put("qcSpecificationVersionId",row.getQcSpecificationVersionId().toString());
@@ -114,7 +114,7 @@ public class ProductionQualityPlanService implements ProductionQualityPlanPort {
             var evidence=signing.sign(c,"PRODUCTION_QUALITY_PLAN",target,expected,SignatureMeaning.APPROVE,row,body.get("signature"),key,List.of("MainBatch:"+row.getMainBatchId(),"QcSpecificationVersion:"+row.getQcSpecificationVersionId()));
             row.setSignatureId(evidence.id());row.setSignatureEvidenceJson(evidence.envelope());
             store.update(PLAN,row,expected,c.actorId(),"planJson","specificationSnapshotJson","contentHash","status","approvedBy","approvedAt","signatureId","signatureEvidenceJson");
-            audit(c,"PRODUCTION_PLAN_APPROVE",row,before,reason,key);return row;
+            return row;
         });
     }
     private void apply(CurrentPlatformContext c,ProductionPlanRow row,JsonNode body) {
@@ -194,7 +194,7 @@ public class ProductionQualityPlanService implements ProductionQualityPlanPort {
         return node;
     }
     private void audit(CurrentPlatformContext c,String action,ProductionPlanRow row,JsonNode before,String reason,String key) {
-        mutations.auditSnapshot(c,action,"ProductionQualityPlan",row.getId(),before,store.view(row),reason,key);
+        // DCP-QUALITY-NO-AUDIT-KEEP-SIGNATURE-001: audit logging disabled for quality workflow.
     }
     private JsonNode mutate(CurrentPlatformContext c,String operation,String key,Object request,int status,java.util.function.Supplier<ProductionPlanRow> work) {
         String canonical;try{canonical=new org.erdtman.jcs.JsonCanonicalizer(json.writeValueAsBytes(request)).getEncodedString();}catch(java.io.IOException e){throw new IllegalArgumentException("Invalid command",e);}

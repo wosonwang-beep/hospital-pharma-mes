@@ -155,7 +155,7 @@ watch(()=>route.fullPath,()=>{selected.value=null;labelResult.value=null;submitt
  <a-card v-if="!production&&(create||selected)" :title="create?`新增${title}`:actionLabels[selected!.action]" class="form-section"><p v-if="create&&resource==='inspection-reports'">根据请验单的全部必检项目自动汇总已复核结果，并保留原始结果和调查依据。</p><a-alert v-if="resultItem&&['results','revisions'].includes(selected?.action??'')" type="info" show-icon :message="`检验项目：${resultItem.itemName??resultItem.itemCode} · 标准规定：${resultItemCriteria||'—'}（${resultItem.required?'必检':'选检'}）`" style="margin-bottom:12px"/><form @submit.prevent="prepare"><IncomingFormFields v-model="form" :schema="schema" :disabled="busy" :context="fieldContext" :locked-fields="lockedFields"/><a-space><a-button type="primary" html-type="submit" :loading="busy" :disabled="conflict">{{signed?'核对并签名':'提交'}}</a-button><a-button :disabled="busy" @click="cancelForm">取消</a-button></a-space></form></a-card>
 <a-modal v-model:open="signatureOpen" title="电子签名确认" @cancel="password=''">
  <p>签名含义：{{display(target()?.meaning)}}；绑定记录 {{target()?.recordId}}，版本 {{target()?.recordVersion}}。</p>
- <p>请核对当前操作及原因。提交后签名与业务证据一同保存。</p>
+ <p>请核对当前操作，提交后电子签名将与业务记录一同保存。</p>
  <div class="master-form"><label class="form-full-row"><span class="form-field-label">签名密码</span><input v-model="password" type="password" autocomplete="current-password" class="master-native-input" aria-label="签名密码" :disabled="busy" required @keydown.enter.prevent="save"/></label></div>
  <template #footer><a-button type="primary" :loading="busy" @click="save">签名并提交</a-button><a-button :disabled="busy" @click="signatureOpen=false;password=''">取消</a-button></template>
  </a-modal></main></template>

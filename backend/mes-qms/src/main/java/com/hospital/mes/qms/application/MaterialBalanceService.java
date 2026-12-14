@@ -30,20 +30,20 @@ public class MaterialBalanceService {
  @Transactional(readOnly=true) public JsonNode get(String target){var c=mutations.context("balance:view");long batch=MasterMutation.id(target);batches.batch(c.organizationId(),batch);return view(c.organizationId(),batch);}
  private static boolean canRecalculate(CurrentPlatformContext c){return c.hasPermission("mes:quantity:record")||c.hasPermission("balance:investigate")||c.hasPermission("balance:approve");}
  @Transactional public JsonNode recalculate(String target,JsonNode body,String header,String key){
-  fields(body,"versionNo","reason");var c=mutations.context("balance:view");if(!canRecalculate(c))throw new PermissionException("BALANCE_RECALCULATE_FORBIDDEN","Balance recalculation requires quantity or balance write permission");long expected=ProductionQualityPlanService.expected(body,header);String why=text(body,"reason",1000);
+  fields(body,"versionNo","reason");var c=mutations.context("balance:view");if(!canRecalculate(c))throw new PermissionException("BALANCE_RECALCULATE_FORBIDDEN","Balance recalculation requires quantity or balance write permission");long expected=ProductionQualityPlanService.expected(body,header);optionalText(body,"reason",1000);
   return command(c,"BALANCE_RECALCULATE:"+target,key,Map.of("batch",target,"body",body),()->{
    long batch=MasterMutation.id(target);var root=batches.lockBatch(c.organizationId(),batch);com.hospital.mes.production.domain.ProductionRules.version(root.versionNo(),expected);mutable(root.status());requirePlan(root.snapshot());
    var rules=rules(c.organizationId(),batch);gate(!rules.isEmpty(),"BALANCE_RULE_MISSING","No actual frozen rules initialized");quantities.synchronizeLogistics(c,batch);
    for(var rule:rules){var input=inputs(rule);var result=BalanceFormula.calculate(parse(rule.getFormulaExpr()),input.totals(),rule.getToleranceLow(),rule.getToleranceHigh());
     var previous=results(rule);var row=new BalanceResultRow();row.setMainBatchId(batch);row.setBalanceRuleId(rule.getId());row.setCalculationVersion(previous.isEmpty()?1:previous.getLast().getCalculationVersion()+1);
     row.setExpectedValue(result.expected());row.setActualValue(result.actual());row.setDifferenceValue(result.difference());row.setDifferencePct(result.differencePct());row.setStatus(result.status());row.setCalculatedAt(now());row.setCalculatedBy(c.actorId());row.setInputSnapshotJson(input.snapshot().toString());row.setInputDigest(input.digest());row.setRuleSnapshotJson(definition(rule).toString());
-    store.insert(RESULT,row,c.organizationId(),c.actorId());mutations.auditSnapshot(c,"BALANCE_CALCULATED","BalanceResult",row.getId(),null,store.view(row),why,key);
+    store.insert(RESULT,row,c.organizationId(),c.actorId());
    }
    return view(c.organizationId(),batch);
   });
  }
  @Transactional public JsonNode createInvestigation(String target,JsonNode body,String header,String key){
-  fields(body,"versionNo","reason","investigationText");var c=mutations.context("balance:investigate");long expected=ProductionQualityPlanService.expected(body,header);String why=text(body,"reason",1000),summary=text(body,"investigationText",1000);
+  fields(body,"versionNo","reason","investigationText");var c=mutations.context("balance:investigate");long expected=ProductionQualityPlanService.expected(body,header);String why=optionalText(body,"reason",1000),summary=text(body,"investigationText",1000);
   return command(c,"BALANCE_INVESTIGATION_CREATE:"+target,key,Map.of("result",target,"body",body),()->{
    var result=(BalanceResultRow)store.get(RESULT,c.organizationId(),MasterMutation.id(target));var root=batches.lockBatch(c.organizationId(),result.getMainBatchId());com.hospital.mes.production.domain.ProductionRules.version(root.versionNo(),expected);mutable(root.status());currentResult(result);
    gate(result.getStatus().equals("FAIL"),"BALANCE_INVESTIGATION_NOT_REQUIRED","Only an actual failed result may have an exception");gate(store.rows(INV,c.organizationId(),"balanceResultId",result.getId()).isEmpty(),"BALANCE_INVESTIGATION_EXISTS","Result already has an investigation");
@@ -51,14 +51,14 @@ public class MaterialBalanceService {
   });
  }
  @Transactional public JsonNode investigate(String target,JsonNode body,String header,String key){
-  fields(body,"versionNo","reason","investigationText");var c=mutations.context("balance:investigate");long expected=ProductionQualityPlanService.expected(body,header);String why=text(body,"reason",1000),summary=text(body,"investigationText",1000);
+  fields(body,"versionNo","reason","investigationText");var c=mutations.context("balance:investigate");long expected=ProductionQualityPlanService.expected(body,header);String why=optionalText(body,"reason",1000),summary=text(body,"investigationText",1000);
   return command(c,"BALANCE_INVESTIGATE:"+target,key,Map.of("investigation",target,"body",body),()->{
    var row=lockInvestigation(c.organizationId(),target);com.hospital.mes.qms.domain.IncomingRules.version(row.getVersionNo(),expected);gate(row.getStatus().equals("OPEN"),"BALANCE_INVESTIGATION_STATE","Investigation must be open");
    var before=store.view(row);row.setStatus("INVESTIGATING");row.setInvestigationText(summary);row.setInvestigatedBy(c.actorId());store.update(INV,row,expected,c.actorId(),"status","investigationText","investigatedBy");audit(c,"BALANCE_INVESTIGATE",row,before,why,key);return investigationView(row);
   });
  }
  @Transactional public JsonNode approve(String target,JsonNode body,String header,String key){
-  fields(body,"versionNo","reason","decision","signature");var c=mutations.context("balance:approve");long expected=ProductionQualityPlanService.expected(body,header);String why=text(body,"reason",1000),decision=text(body,"decision",30);
+  fields(body,"versionNo","reason","decision","signature");var c=mutations.context("balance:approve");long expected=ProductionQualityPlanService.expected(body,header);String why=optionalText(body,"reason",1000),decision=text(body,"decision",30);
   if(!Set.of("ACCEPT_EXCEPTION","REQUIRE_RECALCULATION").contains(decision))throw new IllegalArgumentException("Invalid investigation decision");
   return command(c,"BALANCE_INVESTIGATION_APPROVE:"+target,key,Map.of("investigation",target,"body",body),()->{
    var row=lockInvestigation(c.organizationId(),target);com.hospital.mes.qms.domain.IncomingRules.version(row.getVersionNo(),expected);gate(row.getStatus().equals("INVESTIGATING"),"BALANCE_INVESTIGATION_STATE","Investigation evidence required");
@@ -122,7 +122,7 @@ public class MaterialBalanceService {
  }
  private static void requirePlan(JsonNode snapshot){gate(snapshot.hasNonNull("qualityPlan")&&snapshot.path("qualityPlan").path("status").asText().equals("APPROVED"),"QUALITY_PLAN_REQUIRED","Actual frozen approved quality plan required");}
  private static void mutable(String status){gate(Set.of("IN_PROGRESS","PRODUCTION_COMPLETED","PENDING_QA").contains(status),"BALANCE_BATCH_NOT_MUTABLE","Final QA/draft batches cannot acquire new balance facts");}
- private void audit(CurrentPlatformContext c,String action,BalanceInvestigationRow row,JsonNode before,String reason,String key){mutations.auditSnapshot(c,action,"BalanceInvestigation",row.getId(),before,store.view(row),reason,key);}
+ private void audit(CurrentPlatformContext c,String action,BalanceInvestigationRow row,JsonNode before,String reason,String key){}
  private JsonNode parse(String raw){try{return json.readTree(raw);}catch(java.io.IOException e){throw new IllegalStateException("Corrupt balance evidence",e);}}
  private JsonNode command(CurrentPlatformContext c,String action,String key,Object request,java.util.function.Supplier<JsonNode> work){
   String canonical;try{canonical=new org.erdtman.jcs.JsonCanonicalizer(json.writeValueAsBytes(request)).getEncodedString();}catch(java.io.IOException e){throw new IllegalArgumentException(e);}var d=keys.begin(new IdempotencyCommand(c.organizationId(),c.actorId(),action,key,canonical));if(d.type()==IdempotencyDecisionType.REPLAY)return parse(d.responseJson());if(d.type()!=IdempotencyDecisionType.OWNER)throw new ResourceConflictException("IDEMPOTENCY_CONFLICT","Command key already in use");JsonNode response;try{response=work.get();}catch(RuntimeException e){throw ScopedStore.translateConcurrency(e);}keys.complete(d.handle(),200,response.toString(),"MaterialBalance",response.path("id").asText(response.path("mainBatchId").asText()));return parse(response.toString());

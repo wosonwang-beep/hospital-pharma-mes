@@ -5,13 +5,11 @@
     "properties": {
       "reason": {
         "type": "string",
-        "minLength": 1,
+        "minLength": 0,
         "maxLength": 1000
       }
     },
-    "required": [
-      "reason"
-    ]
+    "required": []
   },
   "SignedCommand": {
     "type": "object",
@@ -19,7 +17,7 @@
     "properties": {
       "reason": {
         "type": "string",
-        "minLength": 1,
+        "minLength": 0,
         "maxLength": 1000
       },
       "reauthToken": {
@@ -30,7 +28,6 @@
       }
     },
     "required": [
-      "reason",
       "reauthToken"
     ]
   },
@@ -44,13 +41,12 @@
       },
       "reason": {
         "type": "string",
-        "minLength": 1,
+        "minLength": 0,
         "maxLength": 1000
       }
     },
     "required": [
-      "assignedTo",
-      "reason"
+      "assignedTo"
     ]
   },
   "InspectionRequestCommand": {
@@ -76,7 +72,7 @@
       },
       "reason": {
         "type": "string",
-        "minLength": 1,
+        "minLength": 0,
         "maxLength": 1000
       },
       "requestedQuantity": {
@@ -111,7 +107,6 @@
       "materialLotId",
       "qcSpecificationVersionId",
       "requestType",
-      "reason",
       "requestedQuantity",
       "requestedUnitId",
       "requestedPackageCount",
@@ -153,7 +148,7 @@
       },
       "reason": {
         "type": "string",
-        "minLength": 1,
+        "minLength": 0,
         "maxLength": 1000
       }
     },
@@ -161,8 +156,7 @@
       "inspectionRequestId",
       "inspectionRequestItemId",
       "samplingPlan",
-      "requiredPackageCount",
-      "reason"
+      "requiredPackageCount"
     ]
   },
   "ConfirmAndGenerateIncomingCommand": {
@@ -192,7 +186,7 @@
       },
       "reason": {
         "type": "string",
-        "minLength": 1,
+        "minLength": 0,
         "maxLength": 1000
       }
     },
@@ -201,8 +195,7 @@
       "plannedSamplingQuantity",
       "plannedSamplingUnitId",
       "requiredPackageCount",
-      "samplingPlan",
-      "reason"
+      "samplingPlan"
     ]
   },
   "SamplingDetailCommand": {
@@ -251,7 +244,7 @@
       },
       "reason": {
         "type": "string",
-        "minLength": 1,
+        "minLength": 0,
         "maxLength": 1000
       }
     },
@@ -261,8 +254,7 @@
       "unitId",
       "sampledAt",
       "packageResealed",
-      "samples",
-      "reason"
+      "samples"
     ],
     "description": "Samples form 1..N allocations; quantity sum equals sampleQuantity in unitId. OTHER_APPROVED requires signed plan name/reason."
   },
@@ -304,11 +296,13 @@
       },
       "reason": {
         "type": "string",
-        "minLength": 1,
+        "minLength": 0,
         "maxLength": 1000
       }
     },
-    "required": ["sampleId", "reason"]
+    "required": [
+      "sampleId"
+    ]
   },
   "ReceiveSample": {
     "type": "object",
@@ -325,14 +319,13 @@
       },
       "reason": {
         "type": "string",
-        "minLength": 1,
+        "minLength": 0,
         "maxLength": 1000
       }
     },
     "required": [
       "receivedAt",
-      "storageLocation",
-      "reason"
+      "storageLocation"
     ]
   },
   "RetainSample": {
@@ -346,25 +339,41 @@
       },
       "reason": {
         "type": "string",
-        "minLength": 1,
+        "minLength": 0,
         "maxLength": 1000
       }
     },
     "required": [
-      "storageLocation",
-      "reason"
+      "storageLocation"
     ]
   },
   "SamplingPlanUpdateCommand": {
     "type": "object",
     "additionalProperties": false,
     "properties": {
-      "versionNo": {"type":"integer","minimum":0},
-      "plannedSamplingQuantity": {"type":"string","pattern":"^(?:0|[1-9][0-9]*)(?:\\.[0-9]{1,8})?$"},
-      "plannedUnitId": {"type":"string","pattern":"^[1-9][0-9]*$"},
-      "reason": {"type":"string","minLength":1,"maxLength":1000}
+      "versionNo": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "plannedSamplingQuantity": {
+        "type": "string",
+        "pattern": "^(?:0|[1-9][0-9]*)(?:\\.[0-9]{1,8})?$"
+      },
+      "plannedUnitId": {
+        "type": "string",
+        "pattern": "^[1-9][0-9]*$"
+      },
+      "reason": {
+        "type": "string",
+        "minLength": 0,
+        "maxLength": 1000
+      }
     },
-    "required":["versionNo","plannedSamplingQuantity","plannedUnitId","reason"]
+    "required": [
+      "versionNo",
+      "plannedSamplingQuantity",
+      "plannedUnitId"
+    ]
   },
   "InspectionTaskCommand": {
     "type": "object",
@@ -387,14 +396,13 @@
       },
       "reason": {
         "type": "string",
-        "minLength": 1,
+        "minLength": 0,
         "maxLength": 1000
       }
     },
     "required": [
       "inspectionRequestId",
-      "sampleId",
-      "reason"
+      "sampleId"
     ]
   },
   "TestExecutionCommand": {
@@ -432,7 +440,7 @@
       },
       "reason": {
         "type": "string",
-        "minLength": 1,
+        "minLength": 0,
         "maxLength": 1000
       }
     },
@@ -441,8 +449,7 @@
       "calculationInput",
       "startedAt",
       "completedAt",
-      "performedBy",
-      "reason"
+      "performedBy"
     ]
   },
   "ApprovedRetestCommand": {
@@ -480,7 +487,7 @@
       },
       "reason": {
         "type": "string",
-        "minLength": 1,
+        "minLength": 0,
         "maxLength": 1000
       },
       "originalExecutionId": {
@@ -498,7 +505,6 @@
       "startedAt",
       "completedAt",
       "performedBy",
-      "reason",
       "originalExecutionId",
       "approvedInvestigationId"
     ]
@@ -615,7 +621,7 @@
       },
       "reason": {
         "type": "string",
-        "minLength": 1,
+        "minLength": 0,
         "maxLength": 1000
       },
       "reauthToken": {
@@ -627,8 +633,7 @@
     },
     "required": [
       "resultRevisionIds",
-      "reauthToken",
-      "reason"
+      "reauthToken"
     ]
   },
   "InspectionReportCommand": {
@@ -645,13 +650,12 @@
       },
       "reason": {
         "type": "string",
-        "minLength": 1,
+        "minLength": 0,
         "maxLength": 1000
       }
     },
     "required": [
-      "inspectionRequestId",
-      "reason"
+      "inspectionRequestId"
     ]
   },
   "IncomingReleaseDecisionCommand": {
@@ -685,7 +689,7 @@
       },
       "reason": {
         "type": "string",
-        "minLength": 1,
+        "minLength": 0,
         "maxLength": 1000
       },
       "reauthToken": {
@@ -698,8 +702,7 @@
     "required": [
       "decision",
       "releaseBasis",
-      "reauthToken",
-      "reason"
+      "reauthToken"
     ],
     "description": "USER_QA is server-assigned. RELEASED requires valid approved report and closed accepted investigations; nonexempt lots cannot use INSPECTION_EXEMPT. No API caller can create SYSTEM_RULE evidence."
   },
@@ -747,7 +750,7 @@
       },
       "reason": {
         "type": "string",
-        "minLength": 1,
+        "minLength": 0,
         "maxLength": 1000
       }
     },
@@ -756,8 +759,7 @@
       "investigationKind",
       "materialLotId",
       "severity",
-      "description",
-      "reason"
+      "description"
     ]
   },
   "UpdateDeviationCommand": {
@@ -776,7 +778,7 @@
       },
       "reason": {
         "type": "string",
-        "minLength": 1,
+        "minLength": 0,
         "maxLength": 1000
       },
       "investigationScope": {
@@ -788,7 +790,6 @@
     },
     "required": [
       "description",
-      "reason",
       "investigationScope"
     ]
   },
@@ -803,7 +804,7 @@
       },
       "reason": {
         "type": "string",
-        "minLength": 1,
+        "minLength": 0,
         "maxLength": 1000
       },
       "investigationScope": {
@@ -815,7 +816,6 @@
     },
     "required": [
       "investigationSummary",
-      "reason",
       "investigationScope"
     ]
   },
@@ -842,7 +842,7 @@
       },
       "reason": {
         "type": "string",
-        "minLength": 1,
+        "minLength": 0,
         "maxLength": 1000
       },
       "reauthToken": {
@@ -862,7 +862,6 @@
       "decisionCode",
       "disposition",
       "reauthToken",
-      "reason",
       "investigationScope"
     ]
   },
@@ -883,7 +882,7 @@
       },
       "reason": {
         "type": "string",
-        "minLength": 1,
+        "minLength": 0,
         "maxLength": 1000
       },
       "reauthToken": {
@@ -901,7 +900,6 @@
     },
     "required": [
       "reauthToken",
-      "reason",
       "investigationScope"
     ]
   }

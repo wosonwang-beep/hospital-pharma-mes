@@ -24,7 +24,7 @@ describe('finished QA contract',()=>{
    expect(effectiveQaDecision({...unsorted,decisions:[]})).toBeNull()
  })
  it('preserves explicit supersession without changing previous decision',()=>expect(releaseCommand(review,'REJECTED','51','重新质量审核','token','81').supersedesDecisionId).toBe('81'))
- it('rejects another batch lot, empty reason and unavailable action',()=>{expect(()=>releaseCommand(review,'RELEASED','99','审核','token',null)).toThrow();expect(()=>releaseCommand(review,'RELEASED','51',' ','token',null)).toThrow();expect(()=>releaseCommand({...review,allowedActions:['REJECT']},'RELEASED','51','审核','token',null)).toThrow()})
+ it('allows optional empty reason and rejects oversized reason, another batch lot and unavailable action',()=>{expect(()=>releaseCommand(review,'RELEASED','99','审核','token',null)).toThrow();expect(releaseCommand(review,'RELEASED','51',' ','token',null).reason).toBe('');expect(()=>releaseCommand(review,'RELEASED','51','a'.repeat(1001),'token',null)).toThrow();expect(()=>releaseCommand({...review,allowedActions:['REJECT']},'RELEASED','51','审核','token',null)).toThrow()})
  it('recognizes only the FINAL archive of the current QA decision and record digest',()=>{
    const prior={id:'88',supersedesDecisionId:null} as BatchArchive['decisions'][number]
    const newer={id:'89',supersedesDecisionId:'88'} as BatchArchive['decisions'][number]

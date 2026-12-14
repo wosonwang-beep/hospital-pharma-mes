@@ -63,7 +63,7 @@ const lotActionRestriction=computed(()=>{
  return '解除冻结仍须通过现有质量调查检查；提交时由系统重新核验。'
 })
 async function save(){if(busy.value||conflict.value)return;if(props.kind==='lot'&&!lotActionAllowed(action.value)){error.value='当前批次不允许本次库存操作，请核对最新状态。';return}busy.value=true;try{
- if(!reason.value.trim())throw Error('请填写操作原因')
+ if(reason.value.length>1000)throw Error('操作原因最多1000字')
  const source=instance.value??data.value,version=Number(source.versionNo),id=String(source.id)
  const body:Row={versionNo:version,reason:reason.value.trim()};let url='',objectType='',objectId=`${id}:${version}`,meaning='APPROVE'
  if(action.value==='freeze'||action.value==='unfreeze'){url=`/material-lots/${id}/${action.value}`;objectType='INVENTORY_DECISION'}
@@ -88,7 +88,7 @@ async function save(){if(busy.value||conflict.value)return;if(props.kind==='lot'
  <label v-if="action==='submit-result'&&definition.resultType==='NUMERIC'"><span class="form-field-label">原始数值结果</span><input v-model="numeric" class="master-native-input" aria-label="IPC 原始数值结果" required/></label>
  <label v-if="action==='submit-result'&&definition.resultType==='TEXT'"><span class="form-field-label">原始文本结果</span><input v-model="text" class="master-native-input" aria-label="IPC 原始文本结果" maxlength="1000" required/></label>
  <label v-if="action==='review-result'"><span class="form-field-label">结果有效性</span><select v-model="disposition" class="master-native-input" aria-label="IPC 结果有效性"><option value="CONFIRMED">确认原始结果</option><option value="INVALIDATED">批准结果失效</option></select></label>
- <label class="form-full-row"><span class="form-field-label">操作原因</span><textarea v-model="reason" class="master-native-input" aria-label="操作原因" maxlength="1000" required/></label>
+ <label class="form-full-row"><span class="form-field-label">操作原因（选填）</span><textarea v-model="reason" class="master-native-input" aria-label="操作原因" maxlength="1000"/></label>
  <label><span class="form-field-label">签名密码</span><input v-model="password" type="password" autocomplete="current-password" class="master-native-input" aria-label="签名密码"/></label>
  </div><a-space><a-button type="primary" html-type="submit" :loading="busy" :disabled="conflict||(kind==='lot'&&!lotActionAllowed(action))">签名并提交</a-button><a-button :disabled="busy" @click="cancel">取消</a-button></a-space></form>
 </a-card>
