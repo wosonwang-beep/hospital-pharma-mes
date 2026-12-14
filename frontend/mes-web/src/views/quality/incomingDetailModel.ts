@@ -8,9 +8,11 @@ const names:Record<string,string>={
  acceptedBy:'QC接收人',acceptedAt:'QC接收时间',sampledBy:'取样人',receivedBy:'样品接收人',samplingTaskId:'来源取样任务',
  samplingDetailId:'来源取样记录',detailNo:'取样明细序号',testCode:'检验项目编码',inspectionItemId:'检验项目记录',
  inspectionTaskId:'检验记录',signatureId:'电子签名编号',reviewSignatureId:'复核签名编号',planSignatureId:'方案批准签名编号',
- completionSignatureId:'取样完成签名编号',disposalSignatureId:'处置签名编号',approvalSignatureId:'报告批准签名编号',
+ completionSignatureId:'取样完成签名编号',warehouseSignatureId:'仓管出库确认签名编号',disposalSignatureId:'处置签名编号',approvalSignatureId:'报告批准签名编号',
  decisionSignatureId:'调查决定签名编号',closeSignatureId:'调查关闭签名编号',originalResultRevisionId:'原始结果版本',
- dispositionInvestigationId:'结果有效性调查',effectiveConclusion:'该结果版本的有效结论',investigationKind:'调查类型',
+ dispositionInvestigationId:'结果有效性调查',activeInvestigationId:'关联调查',effectiveConclusion:'该结果版本的有效结论',investigationKind:'调查类型',
+ plannedSamplingQuantity:'计划取样量',plannedUnitId:'计划取样单位',warehouseConfirmedBy:'仓管确认人',warehouseConfirmedAt:'仓管确认时间',
+ sourceLocationId:'来源库位',sourceContainerId:'来源容器',sampleOutboundLedgerId:'样品出库台账',investigatedBy:'调查人',
  decisionCode:'调查决定',decidedBy:'决定人',decidedAt:'决定时间',closedBy:'关闭人',closedAt:'关闭时间',closeReason:'关闭原因',
  decisionSource:'决定来源',decisionBy:'质量决定人',decisionAt:'质量决定时间',releaseScope:'放行范围',
  specificationContentHash:'冻结标准内容摘要',evidenceDigest:'证据摘要',ruleEvidence:'免验规则依据',evidenceIds:'证据记录引用',
@@ -49,7 +51,7 @@ export function signatureEntries(value:unknown,path='本记录'):Array<{context:
 export const slotNames:Record<string,string>={SAMPLING_PLAN:'取样方案批准',SAMPLING_TASK:'取样记录提交',SAMPLING_WAREHOUSE_OUTBOUND:'取样实物出库确认',SAMPLE_DISPOSAL:'样品处置',TEST_RESULT_REVISION:'检验结果签名',INSPECTION_TASK:'检验复核',DEVIATION_DECISION:'调查决定',DEVIATION_CLOSE:'调查关闭',INSPECTION_REPORT:'报告批准',MATERIAL_RELEASE_DECISION:'物料质量决定'}
 export function detailDisplay(key:string,value:unknown){
  const enums:Record<string,string>={NUMERIC:'数值',TEXT:'文本',USER_QA:'QA人员决定',SYSTEM_RULE:'系统规则',VERIFY:'核验',APPROVE:'批准',RELEASE:'放行',REJECT:'拒绝',OOS:'超标结果',DEVIATION:'偏差'}
- const slots:Record<string,string>={plan:'方案批准',completion:'取样完成',disposal:'样品处置',review:'检验复核',decision:'质量决定',close:'调查关闭',approval:'报告批准'}
+ const slots:Record<string,string>={plan:'方案批准',completion:'取样完成',warehouse:'仓管出库确认',disposal:'样品处置',review:'检验复核',decision:'质量决定',close:'调查关闭',approval:'报告批准'}
  if(key==='recordStatus'&&value==='EFFECTIVE')return '已生效'
  if(key.endsWith('At')&&typeof value==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value)){
   const date=new Date(value)
@@ -68,13 +70,13 @@ export const sections:Record<string,Array<{title:string;keys:string[]}>>={
   {title:'提交与QC接收',keys:['requestedBy','submittedBy','submittedAt','acceptedBy','acceptedAt']},
   {title:'请验明细',keys:['items']}],
  'sampling-tasks':[
-  {title:'取样方案',keys:['inspectionRequestId','inspectionRequestItemId','samplingPlan','requiredPackageCount','otherSampleName','otherSampleReason','assignedTo','planSignatureId']},
-  {title:'取样执行与样品分配',keys:['startedAt','completedAt','details','completionSignatureId']}],
+  {title:'取样方案',keys:['inspectionRequestId','inspectionRequestItemId','materialLotId','samplingPlan','plannedSamplingQuantity','plannedUnitId','requiredPackageCount','otherSampleName','otherSampleReason','assignedTo','planSignatureId']},
+  {title:'取样执行、仓管确认与样品分配',keys:['startedAt','submittedBy','submittedAt','warehouseConfirmedBy','warehouseConfirmedAt','completedAt','details','completionSignatureId','warehouseSignatureId']}],
  samples:[{title:'样品身份与来源',keys:['sampleScope','sampleType','materialLotId','samplingTaskId','samplingDetailId','inspectionRequestItemId','sampledAt','quantity','unitId']},
   {title:'接收、储存与处置',keys:['receivedBy','receivedAt','storageLocation','disposalSignatureId']}],
  'inspection-tasks':[{title:'检验指派与复核',keys:['inspectionRequestId','sampleId','assignedTo','startedAt','submittedAt','reviewedBy','reviewedAt','reviewedResultIds','reviewSignatureId']}],
  'inspection-reports':[{title:'报告结论与复核批准',keys:['inspectionRequestId','overallResult','reviewedBy','reviewedAt','approvedBy','approvedAt','approvalSignatureId','supersedesReportId','evidenceDigest']}],
  deviations:[{title:'原始异常事实',keys:['investigationScope','investigationKind','materialLotId','testExecutionId','originalResultRevisionId','severity','description']},
-  {title:'调查与质量决定',keys:['investigationSummary','decisionCode','disposition','authorizedRetestCount','decidedBy','decidedAt','decisionSignatureId']},
+  {title:'调查与质量决定',keys:['investigatedBy','investigationSummary','decisionCode','disposition','authorizedRetestCount','decidedBy','decidedAt','decisionSignatureId']},
   {title:'最终选定结果与关闭',keys:['originalResultDisposition','selectedResultRevisionId','closeReason','closedBy','closedAt','closeSignatureId']}],
 }

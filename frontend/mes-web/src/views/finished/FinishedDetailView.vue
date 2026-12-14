@@ -47,8 +47,10 @@ const finishedProductSnapshot=computed<Row>(()=>{
  const req=reportRequestContext.value
  return (req?.specificationSnapshot?.productSnapshot??req?.batch?.finishedProductSnapshot??record.value.finishedProduct?.productSnapshot??record.value.sourceSnapshot?.productSnapshot??{}) as Row
 })
+function trimStorageDecimals(value:unknown){if(value==null||value==='')return value;const s=String(value).trim();return /^-?\d+\.\d{4,}$/.test(s)?normalizeNumericDisplay(s):s}
 const finishedReportRows=computed<InspectionReportItemRow[]>(()=>resultItems.value.map((r:Row,idx:number)=>{
  const std=(r.standard??{}) as Row
+ const cleanStd={...std,lowerLimit:trimStorageDecimals(std.lowerLimit),upperLimit:trimStorageDecimals(std.upperLimit)}
  const eff=(r.effectiveResult??null) as Row|null
  const unitId=eff?.resultUnitId??std.unitId
  const unitName=unitId!=null?reportUnits.value[String(unitId)]:undefined
@@ -57,12 +59,17 @@ const finishedReportRows=computed<InspectionReportItemRow[]>(()=>resultItems.val
   id:String(std.specificationItemId??`fitem-${idx}`),
   group:typeof std.itemGroup==='string'?std.itemGroup:null,
   name:String(std.itemName??std.testCode??'—'),
-  standard:inspectionSummaryRows([std])[0]?.standard??'—',
+  standard:inspectionSummaryRows([cleanStd])[0]?.standard??'—',
   result:rawVal!=null&&rawVal!==''?formatResultWithUnit(rawVal,unitName):'—',
   conclusion:typeof r.conclusion==='string'?r.conclusion:null
  }
 }))
 const finishedReportSections=computed(()=>groupReportItems(finishedReportRows.value))
+const finishedSamplingDate=computed(()=>{
+ const samplingRecords=(record.value.summary?.samplingRecords??[]) as Row[]
+ const samples=(record.value.summary?.samples??[]) as Row[]
+ return formatReportDate(samplingRecords[0]?.sampledAt??samples[0]?.sampledAt)
+})
 const finishedSampleDate=computed(()=>{
  const samples=(record.value.summary?.samples??[]) as Row[]
  const samplingRecords=(record.value.summary?.samplingRecords??[]) as Row[]
@@ -71,7 +78,10 @@ const finishedSampleDate=computed(()=>{
 const finishedReportDate=computed(()=>formatReportDate(record.value.approvedAt??record.value.generatedAt??record.value.createdAt))
 const finishedReportBasis=computed(()=>{
  const spec=(record.value.summary?.specification??reportRequestContext.value?.specificationSnapshot?.specification??{}) as Row
- return String(spec.basisReference||spec.specificationName||'—')
+ const name=String(spec.specificationName??'').trim()
+ const basisRef=String(spec.basisReference??'').trim()
+ if(name&&basisRef&&!name.includes(basisRef))return `${name}（${basisRef}）`
+ return basisRef||name||'—'
 })
 const finishedAnalystsText=computed(()=>{
  const ids=[...new Set((resultItems.value as Row[]).map(r=>r.effectiveResult?.recordedBy).filter((v):v is string|number=>v!=null).map(String))]
@@ -81,22 +91,52 @@ const finishedReviewersText=computed(()=>{
  const ids=[...new Set((resultItems.value as Row[]).flatMap(r=>((r.effectiveResult?.reviews??[]) as Row[]).map(rv=>rv.reviewedBy)).filter((v):v is string|number=>v!=null).map(String))]
  return ids.length?ids.map(id=>reportUsers.value[id]||'关联人员暂不可读取').join('、'):'—'
 })
-const finishedBatchNo=computed(()=>String(reportRequestContext.value?.batch?.batchNo??record.value.batch?.batchNo??'—'))
-const finishedWorkshop=computed(()=>String(record.value.workshop??reportRequestContext.value?.batch?.workshop??record.value.batch?.workshop??'—'))
-const finishedProductName=computed(()=>String(finishedProductSnapshot.value.productName??record.value.batch?.productName??'—'))
+const finishedBatch=computed<Row>(()=>(reportRequestContext.value?.batch??record.value.batch??{}) as Row)
+const finishedBatchNo=computed(()=>String(finishedBatch.value.batchNo??'—'))
+const finishedWorkshop=computed(()=>String(record.value.workshop??finishedBatch.value.workshop??'—'))
+const finishedProductName=computed(()=>String(finishedProductSnapshot.value.productName??finishedBatch.value.productName??'—'))
 const finishedProductSpec=computed(()=>String(finishedProductSnapshot.value.specification??'—'))
-const finishedProductPackaging=computed(()=>String(finishedProductSnapshot.value.packSpec??finishedProductSnapshot.value.packaging??finishedProductSnapshot.value.dosageForm??'—'))
+const finishedProductPackaging=computed(()=>{
+ const dosage=String(finishedProductSnapshot.value.dosageForm??'').trim()
+ const pack=String(finishedProductSnapshot.value.packSpec??finishedProductSnapshot.value.packaging??'').trim()
+ if(dosage&&pack&&dosage!==pack)return `${dosage} / ${pack}`
+ return pack||dosage||'—'
+})
+const finishedBatchQty=computed(()=>{
+ const qty=finishedBatch.value.plannedQty
+ if(qty==null||qty==='')return '—'
+ const unitId=finishedBatch.value.unitId??finishedBatch.value.finishedBaseUnitId
+ const unitName=unitId!=null?reportUnits.value[String(unitId)]:undefined
+ return formatResultWithUnit(normalizeNumericDisplay(qty),unitName)
+})
+const finishedManufactureDate=computed(()=>formatReportDate(finishedBatch.value.finishedManufactureDate??finishedBatch.value.completedAt))
+const finishedExpiryDate=computed(()=>formatReportDate(finishedBatch.value.finishedExpiryDate))
+const finishedRequestNo=computed(()=>String(reportRequestContext.value?.inspectionRequestNo??'—'))
+const finishedSampleNos=computed(()=>{
+ const samples=(record.value.summary?.samples??[]) as Row[]
+ const nos=[...new Set(samples.map(s=>s.sampleNo).filter(Boolean).map(String))]
+ return nos.length?nos.join('、'):'—'
+})
+const finishedScopeText=computed(()=>{
+ if(!finishedReportRows.value.length)return '—'
+ const testedCount=finishedReportRows.value.filter(r=>r.conclusion&&r.conclusion!=='NOT_TESTED').length
+ const total=finishedReportRows.value.length
+ return testedCount===total?`全检（共 ${total} 项）`:`已检 ${testedCount} / 共 ${total} 项`
+})
 async function loadFinishedReportContext(sequence:number,row:Row){
  reportRequestContext.value=null;reportUnits.value={};reportUsers.value={}
  const summary=(row.summary??null) as Row|null
  if(!summary)return
  const tasks:Promise<void>[]=[]
+ let reqRow:Row|null=null
  if(row.inspectionRequestId&&auth.can('qms:finished-request:view')){
-  tasks.push(api<Row>({url:`${definitions.requests!.api}/${row.inspectionRequestId}`}).then(req=>{if(sequence===loadSequence)reportRequestContext.value=req}).catch(()=>{}))
+  reqRow=await api<Row>({url:`${definitions.requests!.api}/${row.inspectionRequestId}`}).catch(()=>null)
+  if(sequence===loadSequence)reportRequestContext.value=reqRow
  }
  const items=(summary.items??[]) as Row[]
  if(auth.can('master:uom:view')){
-  const unitIds=[...new Set(items.flatMap(r=>[r.effectiveResult?.resultUnitId,r.standard?.unitId]).filter((v):v is string|number=>v!=null).map(String))]
+  const batchUnitIds=[reqRow?.batch?.unitId,reqRow?.batch?.finishedBaseUnitId,row.batch?.unitId,row.batch?.finishedBaseUnitId]
+  const unitIds=[...new Set([...items.flatMap(r=>[r.effectiveResult?.resultUnitId,r.standard?.unitId]),...batchUnitIds].filter((v):v is string|number=>v!=null).map(String))]
   for(const id of unitIds){
    tasks.push(api<Row>({url:`/units/${id}`}).then(u=>{if(sequence===loadSequence)reportUnits.value={...reportUnits.value,[id]:String(u.unitName??u.unitCode??'')}}).catch(()=>{}))
   }
@@ -170,7 +210,10 @@ watch(()=>formSource(route),()=>void load(),{immediate:true})
   <section v-if="isFinishedReport" class="form-section mes-report-shell">
    <div class="mes-report-toolbar">
     <div class="mes-report-toolbar-links">
+     <a-tag color="green">成品检验报告</a-tag>
      <a-button v-if="record.inspectionRequestId&&auth.can('qms:finished-request:view')" @click="router.push('/finished/requests/'+record.inspectionRequestId)">来源成品请验单</a-button>
+     <a-button v-if="record.finishedSchemaVersion===2&&record.mainBatchId&&auth.can('wms:inventory:view')" @click="router.push('/finished/inventory/'+record.mainBatchId)">成品库存与质量链</a-button>
+     <a-button v-if="record.mainBatchId&&auth.can('qa:batch-review')" @click="router.push('/qa/batches/'+record.mainBatchId+'/review')">QA批审核</a-button>
     </div>
     <div class="mes-report-toolbar-actions">
      <a-button :aria-pressed="reportPreview" @click="reportPreview=!reportPreview">{{reportPreview?'返回阅读':'查看纸张版式'}}</a-button>
@@ -184,10 +227,13 @@ watch(()=>formSource(route),()=>void load(),{immediate:true})
     <p class="mes-report-number">报告书编号：{{record.reportNo||'—'}}</p>
     <table class="mes-report-identity" aria-label="报告基本信息">
      <tbody>
-      <tr><th scope="row">名称</th><td>{{finishedProductName}}</td><th scope="row">规格</th><td>{{finishedProductSpec}}</td></tr>
-      <tr><th scope="row">批号</th><td>{{finishedBatchNo}}</td><th scope="row">包装</th><td>{{finishedProductPackaging}}</td></tr>
-      <tr><th scope="row">生产车间</th><td>{{finishedWorkshop}}</td><th scope="row">收样日期</th><td>{{finishedSampleDate}}</td></tr>
-      <tr><th scope="row">检验项目</th><td>{{finishedReportRows.length?`全检（共 ${finishedReportRows.length} 项）`:'—'}}</td><th scope="row">报告日期</th><td>{{finishedReportDate}}</td></tr>
+      <tr><th scope="row">制剂名称</th><td>{{finishedProductName}}</td><th scope="row">规格</th><td>{{finishedProductSpec}}</td></tr>
+      <tr><th scope="row">生产批号</th><td>{{finishedBatchNo}}</td><th scope="row">剂型 / 包装</th><td>{{finishedProductPackaging}}</td></tr>
+      <tr><th scope="row">生产车间</th><td>{{finishedWorkshop}}</td><th scope="row">生产批量</th><td>{{finishedBatchQty}}</td></tr>
+      <tr><th scope="row">生产日期</th><td>{{finishedManufactureDate}}</td><th scope="row">有效期至</th><td>{{finishedExpiryDate}}</td></tr>
+      <tr><th scope="row">成品请验单</th><td><a-button v-if="record.inspectionRequestId&&finishedRequestNo!=='—'&&auth.can('qms:finished-request:view')" type="link" size="small" style="padding:0;height:auto" @click="router.push('/finished/requests/'+record.inspectionRequestId)">{{finishedRequestNo}}</a-button><template v-else>{{finishedRequestNo}}</template></td><th scope="row">样品编号</th><td>{{finishedSampleNos}}</td></tr>
+      <tr><th scope="row">取样日期</th><td>{{finishedSamplingDate}}</td><th scope="row">收样日期</th><td>{{finishedSampleDate}}</td></tr>
+      <tr><th scope="row">检验项目</th><td>{{finishedScopeText}}</td><th scope="row">报告日期</th><td>{{finishedReportDate}}</td></tr>
       <tr><th scope="row">检验依据</th><td colspan="3">{{finishedReportBasis}}</td></tr>
      </tbody>
     </table>
@@ -237,7 +283,7 @@ watch(()=>formSource(route),()=>void load(),{immediate:true})
    <section v-if="create&&route.meta.resource==='inbound'&&auth.can('qms:finished-request:create')" class="finished-form-group"><h2>关联成品请验</h2><div class="master-form"><label class="form-full-row"><span class="form-field-label">成品请验</span><span class="finished-checkbox"><input v-model="form.createInspectionDraft" type="checkbox" aria-label="同时生成成品请验草稿" :disabled="busy"/> 同时生成成品请验草稿</span></label><label v-if="form.createInspectionDraft"><span class="form-field-label">成品请验单号 <span class="finished-required">*</span></span><input v-model="form.inspectionRequestNo" class="master-native-input" aria-label="成品请验单号" required maxlength="80" :disabled="busy"/></label><p v-if="form.createInspectionDraft" class="form-full-row finished-help">仅生成关联草稿；仓库确认接收后才能提交请验和执行QC。</p></div></section>
    <div class="finished-actions"><a-button type="primary" html-type="submit" :loading="busy" :disabled="conflict">{{signed?'核对并签名':'提交'}}</a-button><a-button :disabled="busy" @click="create?router.push(def.path):(form={},action='')">取消</a-button></div>
   </form></a-card>
-  <details v-if="!create&&!simpleInspectionDocument" class="finished-metadata"><summary>更多记录与签名信息</summary><div class="finished-evidence-body"><section v-if="record.summary"><h3>原始结果及修订证据</h3><section v-for="r in resultItems" :key="r.standard.specificationItemId"><h4>{{r.standard.itemName??r.standard.testCode}}</h4><p v-for="result in r.originalResults" :key="result.id">结果引用 {{result.id}} · 修订 {{result.revisionNo}} · {{result.resultNumeric??result.resultText}} · {{status[result.resultConclusion]}} · {{displayTime(result.recordedAt)}}</p></section></section><h3>记录元数据</h3><p>记录引用 {{record.id}} · 记录版本 {{record.versionNo}} · 签名引用 {{record.signatureId??'—'}}</p><p v-if="record.generationNo!=null">报告归档代次 {{record.generationNo}}</p><p v-if="record.sourceDigest||record.evidenceDigest">证据摘要 {{record.sourceDigest??record.evidenceDigest}}</p><a-button v-if="record.mainBatchId&&auth.can('trace:view')" type="link" @click="router.push({path:'/trace',query:{mainBatchId:record.mainBatchId}})">完整追溯</a-button></div></details>
+  <details v-if="!create&&(!simpleInspectionDocument||isFinishedReport)" class="finished-metadata"><summary>更多记录与签名信息</summary><div class="finished-evidence-body"><section v-if="record.summary"><h3>原始结果及修订证据</h3><section v-for="r in resultItems" :key="r.standard.specificationItemId"><h4>{{r.standard.itemName??r.standard.testCode}}</h4><p v-for="result in r.originalResults" :key="result.id">结果引用 {{result.id}} · 修订 {{result.revisionNo}} · {{result.resultNumeric??result.resultText}} · {{status[result.resultConclusion]}} · {{displayTime(result.recordedAt)}}</p></section></section><h3>记录元数据</h3><p>记录引用 {{record.id}} · 记录版本 {{record.versionNo}} · 签名引用 {{record.signatureId??'—'}}</p><p v-if="record.generationNo!=null">报告归档代次 {{record.generationNo}}</p><p v-if="record.sourceDigest||record.evidenceDigest">证据摘要 {{record.sourceDigest??record.evidenceDigest}}</p><a-button v-if="record.mainBatchId&&auth.can('trace:view')" type="link" @click="router.push({path:'/trace',query:{mainBatchId:record.mainBatchId}})">完整追溯</a-button></div></details>
   <a-modal v-model:open="signatureOpen" title="电子签名确认" ok-text="签名并提交" :confirm-loading="busy" @ok="save" @cancel="password=''"><p>签名绑定本次业务动作及当前记录版本，请核对原因和原始证据。</p><label><span>签名密码</span><a-input-password v-model:value="password" aria-label="签名密码" autocomplete="current-password"/></label></a-modal>
  </main>
 </template>

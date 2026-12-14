@@ -13,7 +13,12 @@ async function list(url:string,params:Record<string,unknown>={}){const result=aw
 async function load(append=false){const current=++sequence;loading.value=true;error.value='';if(!append)page.value=0;hasMore.value=false
  try{
   if(props.disabled&&props.modelValue){
-   const selected=props.field==='mainBatchId'&&/^[1-9][0-9]*$/.test(String(props.modelValue))?optionsForRows([await api<IncomingRow>({url:`/main-batches/${props.modelValue}`})]):[{value:String(props.modelValue),label:`已绑定记录 ${props.modelValue}`,record:{id:props.modelValue}}]
+   const rawId=String(props.modelValue)
+   let selected:ReferenceOption[]
+   if(props.field==='mainBatchId'&&/^[1-9][0-9]*$/.test(rawId)){selected=optionsForRows([await api<IncomingRow>({url:`/main-batches/${rawId}`})])}
+   else if(['unitId','requestedUnitId','resultUnitId','plannedUnitId'].includes(props.field)&&/^[1-9][0-9]*$/.test(rawId)){const u=await api<IncomingRow>({url:`/units/${rawId}`});selected=[{value:rawId,label:String(u.unitName??u.unitCode??`已绑定记录 ${rawId}`),record:u}]}
+   else if(['assignedTo','performedBy'].includes(props.field)&&/^[1-9][0-9]*$/.test(rawId)){const u=await api<IncomingRow>({url:`/users/${rawId}`});selected=[{value:rawId,label:String(u.displayName??u.username??`已绑定记录 ${rawId}`),record:u}]}
+   else{selected=[{value:rawId,label:`已绑定记录 ${rawId}`,record:{id:props.modelValue}}]}
    if(current===sequence)options.value=selected;return
   }
   const f=props.field,c=props.context;let rows:IncomingRow[]=[]
@@ -49,7 +54,7 @@ async function load(append=false){const current=++sequence;loading.value=true;er
    if(c.mainBatchId){if(!c.productId){options.value=[];return}standards=await list('/quality/specifications',{productId:c.productId,status:'ACTIVE'})}
    else{if(!lotId&&!c.finishedMaterialId){options.value=[];return}const material=c.finishedMaterialId??(await api<IncomingRow>({url:`/wms/material-lots/${lotId}`})).materialId;standards=await list('/quality/specifications',{materialId:material,status:'ACTIVE'})}
    rows=standards.map(root=>({...root,displayName:`${root.specificationCode} · ${root.specificationName}`}))
-  }else if(['unitId','requestedUnitId','resultUnitId'].includes(f))rows=await list('/units')
+  }else if(['unitId','requestedUnitId','resultUnitId','plannedUnitId'].includes(f))rows=await list('/units')
   else if(['assignedTo','performedBy'].includes(f))rows=(await list('/users')).filter(u=>u.status==='ACTIVE')
   else if(f==='instrumentId')rows=await list('/equipment',{status:'ACTIVE'})
   else if(f==='inspectionRequestId')rows=await list('/quality/inspection-requests',{materialLotId:lotId})

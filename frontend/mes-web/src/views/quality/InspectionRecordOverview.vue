@@ -16,14 +16,14 @@ const items=computed(()=>inspectionSummaryRows(rows(props.record.items)))
 const identityFacts=computed(()=>inspectionIdentityPresentation(props.record,props.request,props.lot,props.references))
 const executions=computed(()=>rows(props.record.items).flatMap(i=>rows(i.executions)))
 const analysts=computed(()=>[...new Set(executions.value.map(e=>String(e.performedBy)).filter(x=>x!=='undefined'&&x!=='null'))])
-const investigations=computed(()=>Object.entries(props.references).filter(([key,value])=>['approvedInvestigationId','dispositionInvestigationId'].includes(key.split(':')[0]!)&&value.route).map(([,v])=>v).filter((v,i,all)=>all.findIndex(x=>x.route===v.route)===i))
+const investigations=computed(()=>Object.entries(props.references).filter(([key,value])=>['approvedInvestigationId','dispositionInvestigationId','activeInvestigationId'].includes(key.split(':')[0]!)&&value.route).map(([,v])=>v).filter((v,i,all)=>all.findIndex(x=>x.route===v.route)===i))
 function name(key:string,id:unknown){return id==null?'—':props.references[`${key}:${id}`]?.name??String(id)}
 function number(value:unknown){return businessQuantity(value)}
 function time(value:unknown){if(!value)return '—';const d=new Date(String(value));return Number.isNaN(d.getTime())?String(value):new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(d)}
 function open(key:string,id:unknown){const route=props.references[`${key}:${id}`]?.route;if(route)void router.push(route)}
 const conclusion=computed(()=>props.record.status==='QC_FAILED'?'不合格':props.record.status==='QC_PASSED'?'合格':'尚未完成复核')
 const reviewStatus=computed(()=>props.record.reviewedAt?'已复核':props.record.status==='PENDING_REVIEW'?'待复核':'未复核')
-const columns=[{title:'序号',key:'index',width:64},{title:'检验项目',key:'item',width:170},{title:'标准要求',dataIndex:'standard',key:'standard'},{title:'实际结果',key:'result',width:170},{title:'单位',key:'unit',width:85},{title:'判定',key:'conclusion',width:130},{title:'操作',key:'action',width:110,fixed:'right' as const}]
+const columns=[{title:'序号',key:'index',width:60},{title:'检验项目',key:'item',width:175},{title:'标准要求',dataIndex:'standard',key:'standard'},{title:'检验方法',key:'method',width:130},{title:'实际结果',key:'result',width:160},{title:'单位',key:'unit',width:80},{title:'判定',key:'conclusion',width:125},{title:'操作',key:'action',width:100,fixed:'right' as const}]
 </script>
 <!-- T3 subordinate summary. Raw results and all revisions remain in the read-only evidence views. -->
 <template>
@@ -38,7 +38,8 @@ const columns=[{title:'序号',key:'index',width:64},{title:'检验项目',key:'
  <a-card class="form-section inspection-results"><template #title><span>检验项目与结果 <small>共 {{items.length}} 项</small></span></template>
   <TableOverflowHint><a-table :columns="columns" :data-source="items" :row-key="(row:ReturnType<typeof inspectionSummaryRows>[number])=>String(row.item.id)" :pagination="false" :scroll="{x:850}" :row-class-name="(row:ReturnType<typeof inspectionSummaryRows>[number])=>row.results.some(r=>r.revision.resultConclusion==='FAIL')?'inspection-failed-row':''">
    <template #bodyCell="{column,record:row,index}">
-    <span v-if="column.key==='index'">{{index+1}}</span><strong v-else-if="column.key==='item'">{{row.item.itemName??row.item.itemCode}}</strong>
+    <span v-if="column.key==='index'">{{index+1}}</span><template v-else-if="column.key==='item'"><strong>{{row.item.itemName??row.item.itemCode}}</strong><a-tag v-if="row.item.required" color="blue" style="margin-left:6px">必检</a-tag></template>
+    <span v-else-if="column.key==='method'">{{row.item.methodCode?`${row.item.methodCode}${row.item.methodVersion?` v${row.item.methodVersion}`:''}`:'—'}}</span>
     <template v-else-if="column.key==='result'"><span v-if="!row.results.length">暂无结果</span><div v-for="r in row.results" :key="String(r.execution.id)">{{row.results.length>1?`第${r.execution.attemptNo}次：`:''}}{{number(r.revision.resultNumeric??r.revision.resultText)}}</div></template>
     <span v-else-if="column.key==='unit'">{{name('unitId',row.item.unitId)}}</span>
     <template v-else-if="column.key==='conclusion'"><span v-if="!row.results.length">—</span><div v-for="r in row.results" :key="String(r.execution.id)"><a-tag :color="r.revision.resultConclusion==='FAIL'?'red':r.revision.resultConclusion==='PASS'?'green':'default'">{{detailDisplay('resultConclusion',r.revision.resultConclusion)}}</a-tag><small v-if="r.revision.effectiveConclusion!==r.revision.resultConclusion">{{detailDisplay('effectiveConclusion',r.revision.effectiveConclusion)}}</small></div></template>

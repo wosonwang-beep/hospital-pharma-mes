@@ -60,14 +60,17 @@ const mappings:Record<string,{url:string;permission:string;route?:string}>={
  supersedesReportId:{url:'/quality/inspection-reports',permission:'qms:report:view',route:'/quality/inspection-reports'},
  approvedInvestigationId:{url:'/deviations',permission:'qms:deviation:view',route:'/deviations'},
  dispositionInvestigationId:{url:'/deviations',permission:'qms:deviation:view',route:'/deviations'},
+ activeInvestigationId:{url:'/deviations',permission:'qms:deviation:view',route:'/deviations'},
  investigationId:{url:'/deviations',permission:'qms:deviation:view',route:'/deviations'},
+ sourceLocationId:{url:'/locations',permission:'wms:inventory:view'},
+ sourceContainerId:{url:'/containers',permission:'wms:inventory:view'},
 }
-for(const key of ['assignedTo','performedBy','requestedBy','submittedBy','acceptedBy','sampledBy','receivedBy','reviewedBy','approvedBy','recordedBy','decidedBy','closedBy','decisionBy','createdBy','updatedBy'])mappings[key]={url:'/users',permission:'iam:user:view'}
+for(const key of ['assignedTo','performedBy','requestedBy','submittedBy','acceptedBy','sampledBy','receivedBy','reviewedBy','approvedBy','recordedBy','decidedBy','closedBy','decisionBy','investigatedBy','warehouseConfirmedBy','createdBy','updatedBy'])mappings[key]={url:'/users',permission:'iam:user:view'}
 for(const key of ['unitId','requestedUnitId','resultUnitId','plannedUnitId'])mappings[key]={url:'/units',permission:'master:uom:view'}
 mappings.instrumentId={url:'/equipment',permission:'master:equipment:view'}
 function referenceName(row:IncomingRow){
  const snap=row.materialSnapshot as IncomingRow|undefined
- return String(row.requestNo??row.samplingTaskNo??row.sampleNo??row.reportNo??row.deviationNo??row.receiptNo??row.lotNo??row.displayName??row.unitName??row.unitCode??row.equipmentName??row.equipmentCode??(row.specificationName??snap?.materialName)??row.id)
+ return String(row.requestNo??row.samplingTaskNo??row.sampleNo??row.reportNo??row.deviationNo??row.receiptNo??row.lotNo??row.displayName??row.unitName??row.unitCode??row.equipmentName??row.equipmentCode??row.locationName??row.locationCode??row.containerCode??(row.specificationName??snap?.materialName)??row.id)
 }
 let generation=0
 watch([()=>props.record,referenceAttempt],async ([record],previous)=>{
@@ -112,7 +115,7 @@ watch([()=>props.record,referenceAttempt],async ([record],previous)=>{
     }
     page++
    }while(page*50<total&&current===generation)
-   if(requestRow)await visit(selectFacts(requestRow,['qcSpecificationVersionId']))
+   if(requestRow)await visit(selectFacts(requestRow,['qcSpecificationVersionId','requestedUnitId']))
   }catch{notices.add('关联检验记录暂不可读取，保留原始引用。')}
  }
  if(current===generation){references.value=found;lookupNotices.value=[...notices];referenceLoading.value=false}
@@ -122,7 +125,7 @@ async function openEvidence(metadata:IncomingRow){
  evidenceOpen.value=true;evidenceBusy.value=true;evidenceError.value='';evidence.value=null
  try{evidence.value=await api<IncomingRow>({url:`/quality/signature-evidence/${metadata.signatureId}`})}catch(e){evidenceError.value=errorMessage(e)}finally{evidenceBusy.value=false}
 }
-const gateNames:Record<string,string>={INVENTORY_FROZEN:'物料批库存已冻结',EXPIRED:'物料批已过有效期',APPROVED_REPORT_REQUIRED:'缺少唯一有效的已批准检验报告',APPROVED_PASS_REPORT_REQUIRED:'检验报告尚未批准或综合结论不合格',REPORT_LOT_MISMATCH:'检验报告与当前物料批不一致',REPORT_SUPERSEDED:'检验报告已被后续报告替代',RECEIPT_INCOMPLETE:'收货记录尚未完成',INVESTIGATION_OPEN:'存在尚未关闭的来料调查',REPORT_NOT_APPROVED:'缺少已批准检验报告',REPORT_REQUIRED:'缺少所需检验报告',REPORT_EVIDENCE_CHANGED:'报告关联证据已发生变化',REPORT_EVIDENCE_INVALID:'报告关联证据不满足要求',LOT_FROZEN:'物料批已冻结',LOT_EXPIRED:'物料批已过有效期',RETEST_DUE:'物料批已到复验期',QUALITY_STATE:'当前质量状态不允许放行'}
+const gateNames:Record<string,string>={INVENTORY_FROZEN:'物料批库存已冻结',EXPIRED:'物料批已过有效期',APPROVED_REPORT_REQUIRED:'缺少唯一有效的已批准检验报告',APPROVED_PASS_REPORT_REQUIRED:'检验报告尚未批准或综合结论不合格',REPORT_LOT_MISMATCH:'检验报告与当前物料批不一致',REPORT_SUPERSEDED:'检验报告已被后续报告替代',RECEIPT_INCOMPLETE:'收货记录尚未完成',INVESTIGATION_OPEN:'存在尚未关闭的来料调查',ORIGINAL_FAIL_UNRESOLVED:'存在未闭环解决的原始检验不合格项',DISPOSITION_NOT_ACCEPTED:'关联质量调查处置尚未允许放行',INVESTIGATION_SIGNATURE_INVALID:'关联质量调查电子签名无效',REPORT_NOT_APPROVED:'缺少已批准检验报告',REPORT_REQUIRED:'缺少所需检验报告',REPORT_EVIDENCE_CHANGED:'报告关联证据已发生变化',REPORT_EVIDENCE_INVALID:'报告关联证据不满足要求',LOT_FROZEN:'物料批已冻结',LOT_EXPIRED:'物料批已过有效期',RETEST_DUE:'物料批已到复验期',QUALITY_STATE:'当前质量状态不允许放行'}
 function gateText(row:IncomingRow){const code=String(row.code??'');const family=code.split(':')[0]??code;return gateNames[code]??gateNames[family]??(row.message&&row.message!==row.code?String(row.message):'当前质量放行条件未满足，请查看完整证据')}
 </script>
 
@@ -137,9 +140,9 @@ function gateText(row:IncomingRow){const code=String(row.code??'');const family=
  <a-card v-if="ordinary" title="关键事实" class="form-section"><IncomingFacts :value="summary" :label-formatter="inspectionObjectDetailLabel" :value-formatter="valueLabel"/><div v-if="lot" class="related-context"><span>内部批号：{{lot.lotNo}}</span><span>供应商批号：{{lot.supplierLotNo??'—'}}</span><span>质量状态：{{detailDisplay('qualityStatus',lot.qualityStatus)}}</span></div></a-card>
  <IncomingBusinessOverview v-if="ordinary" :record="record" :resource="resource" :value-label="valueLabel"/>
  <MaterialReleaseOverview v-if="qa" :record="record" :lot="lot" :gate-text="gateText"><template #actions><slot name="decision-actions"/></template></MaterialReleaseOverview>
- <button v-if="!simpleInspectionDocument&&(compact||ordinary)" class="evidence-toggle" :aria-expanded="moreOpen" @click="moreOpen=!moreOpen"><span><strong>更多记录与签名信息</strong><small>包含结果修订历史、原始数据、检验方法、仪器信息和电子签名</small></span><span>{{moreOpen?'收起':'展开'}}</span></button>
- <a-card v-if="ordinary||qa" :title="simpleInspectionDocument?'关联单据':'关联记录与追溯'" class="form-section"><a-space wrap><a-button v-for="r in linked" :key="r.route" type="link" @click="router.push(r.route!)">{{r.name}}</a-button><a-button v-if="resource==='inspection-reports'&&record.status==='APPROVED'&&lotId&&auth.can('qa:material-release:view')" type="link" @click="router.push(`/qa/material-lots/${lotId}/review`)">进入物料放行审查</a-button><a-button v-if="!simpleInspectionDocument&&lotId&&auth.can('trace:view')" type="link" @click="router.push({path:'/trace',query:{materialLotId:String(lotId)}})">完整来料追溯</a-button></a-space></a-card>
- <div v-if="!simpleInspectionDocument" v-show="moreOpen">
+ <button v-if="(!simpleInspectionDocument&&(compact||ordinary))||resource==='inspection-reports'" class="evidence-toggle" :class="{'report-aligned-block':resource==='inspection-reports'}" :aria-expanded="moreOpen" @click="moreOpen=!moreOpen"><span><strong>更多记录与签名信息</strong><small>{{resource==='inspection-reports'?'包含原始结果与报告选定结果对比（含 OOS 处置）及电子签名':'包含结果修订历史、原始数据、检验方法、仪器信息和电子签名'}}</small></span><span>{{moreOpen?'收起':'展开'}}</span></button>
+ <a-card v-if="ordinary||qa||resource==='inspection-reports'" :title="simpleInspectionDocument?'关联单据':'关联记录与追溯'" class="form-section" :class="{'report-aligned-block':resource==='inspection-reports'}"><a-space wrap><a-button v-for="r in linked" :key="r.route" type="link" @click="router.push(r.route!)">{{r.name}}</a-button><a-button v-if="resource==='inspection-reports'&&record.status==='APPROVED'&&lotId&&auth.can('qa:material-release:view')" type="link" @click="router.push(`/qa/material-lots/${lotId}/review`)">进入物料放行审查</a-button><a-button v-if="(!simpleInspectionDocument||resource==='inspection-reports')&&lotId&&auth.can('trace:view')" type="link" @click="router.push({path:'/trace',query:{materialLotId:String(lotId)}})">完整来料追溯</a-button></a-space></a-card>
+ <div v-if="!simpleInspectionDocument||resource==='inspection-reports'" v-show="moreOpen" :class="{'report-aligned-block':resource==='inspection-reports'}">
  <a-card v-if="!compact&&!ordinary&&!qa" title="关键事实" class="form-section"><IncomingFacts :value="summary" :label-formatter="inspectionObjectDetailLabel" :value-formatter="valueLabel"/>
   <div v-if="lot" class="related-context"><span>内部批号：{{lot.lotNo}}</span><span>供应商批号：{{lot.supplierLotNo??'—'}}</span><span>质量状态：{{detailDisplay('qualityStatus',lot.qualityStatus)}}</span><span>库存状态：{{detailDisplay('inventoryStatus',lot.inventoryStatus)}}</span></div>
   <a-space v-if="!ordinary" wrap class="related-context"><a-button v-for="r in linked" :key="r.route" type="link" @click="router.push(r.route!)">{{r.name}}</a-button><a-button v-if="!simpleInspectionDocument&&lotId&&auth.can('trace:view')" type="link" @click="router.push({path:'/trace',query:{materialLotId:String(lotId)}})">完整来料追溯</a-button></a-space>
@@ -181,5 +184,5 @@ function gateText(row:IncomingRow){const code=String(row.code??'');const family=
 .evidence-toggle{width:100%;display:flex;align-items:center;justify-content:space-between;gap:16px;text-align:left;background:#fff;border:1px solid var(--mes-ui-border,#e8edf3);border-radius:10px;padding:20px;color:#26364d;margin-bottom:16px;cursor:pointer;font:inherit}.evidence-toggle strong{display:block;font-size:14px;font-weight:600}.evidence-toggle small{display:block;font-size:12px;color:#66758a;margin-top:6px}.evidence-toggle:focus-visible{outline:2px solid #1677ff;outline-offset:2px}
 .incoming-document{min-width:0}.document-section{border-top:1px solid var(--mes-border,#e8edf3);padding-top:16px;margin-top:16px;min-width:0}.document-section:first-child{border-top:0;margin-top:0;padding-top:0}h3,h4{font-size:15px;font-weight:600;margin:0 0 12px}.result-version{margin-top:16px;padding:16px;border:1px solid var(--mes-border,#e8edf3);border-radius:8px;min-width:0}.result-comparison,.decision-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}.result-comparison>section{min-width:0}.related-context{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px}.muted,details{color:#596778;font-size:12px}p{overflow-wrap:anywhere}details{margin-top:12px}details summary{cursor:pointer}@media(max-width:767px){.result-comparison,.decision-grid{grid-template-columns:minmax(0,1fr)}.result-version{padding:12px}}
 .evidence-toggle>span:last-child{flex-shrink:0;white-space:nowrap}
-.report-print-wrap{max-width:960px;width:100%;margin:16px auto 0}
+.report-print-wrap,.report-aligned-block{max-width:960px;width:100%;margin-inline:auto}.report-print-wrap{margin-top:16px}
 </style>

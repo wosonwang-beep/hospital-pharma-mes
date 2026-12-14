@@ -17,14 +17,14 @@ function business(value:unknown):unknown{
 const panels=computed(()=>(sections[props.resource]??[]).map(s=>({...s,value:business(selectFacts(props.record,s.keys)) as IncomingRow})).filter(s=>Object.keys(s.value).length))
 const samplingDetails=computed(()=>rows(props.record.details))
 const samples=computed(()=>samplingDetails.value.flatMap(d=>rows(d.samples)))
-const columns=[{title:'容器',dataIndex:'containerNo'},{title:'取样位置',dataIndex:'samplingPoint'},{title:'取样数量',dataIndex:'sampleQuantity'},{title:'单位',dataIndex:'unitId'},{title:'取样人',dataIndex:'sampledBy'},{title:'取样时间',dataIndex:'sampledAt'},{title:'重新密封',dataIndex:'packageResealed'}]
+const columns=[{title:'容器',dataIndex:'containerNo',width:110},{title:'来源库位',dataIndex:'sourceLocationId',width:130},{title:'来源容器',dataIndex:'sourceContainerId',width:120},{title:'取样位置',dataIndex:'samplingPoint',width:110},{title:'取样数量',dataIndex:'sampleQuantity',width:100},{title:'单位',dataIndex:'unitId',width:80},{title:'取样人',dataIndex:'sampledBy',width:110},{title:'取样时间',dataIndex:'sampledAt',width:155},{title:'重新密封',dataIndex:'packageResealed',width:90}]
 </script>
 <!-- UI Template: T3. Existing business facts first; technical mechanisms are secondary evidence. -->
 <template><section class="incoming-business-overview">
  <a-card v-for="panel in panels" :key="panel.title" :title="panel.title" class="form-section">
   <template v-if="resource==='sampling-tasks'&&panel.value.details">
-   <IncomingFacts :value="selectFacts(panel.value,['startedAt','completedAt'])" :label-formatter="detailLabel" :value-formatter="valueLabel"/>
-   <a-table :columns="columns" :data-source="samplingDetails" :pagination="false" :scroll="{x:850}" :row-key="(r:IncomingRow)=>String(r.id)"><template #bodyCell="{column,record:detail}">{{valueLabel(column.dataIndex,detail[column.dataIndex])}}</template><template #emptyText>暂无取样明细</template></a-table>
+   <IncomingFacts :value="selectFacts(panel.value,['startedAt','submittedBy','submittedAt','warehouseConfirmedBy','warehouseConfirmedAt','completedAt'])" :label-formatter="detailLabel" :value-formatter="valueLabel"/>
+   <a-table :columns="columns" :data-source="samplingDetails" :pagination="false" :scroll="{x:1020}" :row-key="(r:IncomingRow)=>String(r.id)"><template #bodyCell="{column,record:detail}">{{valueLabel(column.dataIndex,detail[column.dataIndex])}}</template><template #emptyText>暂无取样明细</template></a-table>
    <h3>生成样品</h3><a-table :data-source="samples" :pagination="false" :scroll="{x:560}" :row-key="(r:IncomingRow)=>String(r.id)" :columns="[{title:'样品号',dataIndex:'sampleNo'},{title:'类型',dataIndex:'sampleType'},{title:'数量',dataIndex:'quantity'},{title:'单位',dataIndex:'unitId'},{title:'状态',dataIndex:'status'}]"><template #bodyCell="{column,record:sample}"><a-button v-if="column.dataIndex==='sampleNo'&&sample.id&&auth.can('qms:test:view')" type="link" size="small" @click="router.push(`/quality/samples/${sample.id}`)">{{valueLabel('sampleNo',sample.sampleNo)}}</a-button><template v-else>{{valueLabel(column.dataIndex,sample[column.dataIndex])}}</template></template><template #emptyText>暂无生成样品</template></a-table>
   </template>
   <IncomingFacts v-else :value="panel.value" :label-formatter="detailLabel" :value-formatter="valueLabel"/>
